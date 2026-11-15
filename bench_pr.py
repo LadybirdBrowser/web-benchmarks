@@ -92,17 +92,34 @@ def git(args, cwd, check=True):
     return proc.stdout.strip() if proc.returncode == 0 else ""
 
 
-def resolve_revisions(worktree, calibrate):
-    # Untracked files never reach a push, so notes and scratch files beside the code don't count as a dirty tree.
-    if git(["status", "--porcelain", "--untracked-files=no"], worktree):
-        sys.exit("Refusing to run: the worktree has uncommitted changes, so the measured head "
-                 "is not what you would push.")
-    head = git(["rev-parse", "HEAD"], worktree)
+def commit_of(rev, worktree):
+    sha = git(["rev-parse", "--verify", "--quiet", f"{rev}^{{commit}}"], worktree, check=False)
+    if not sha:
+        sys.exit(f"Refusing to run: {rev} names no commit in {worktree}.")
+    return sha
+
+
+def resolve_revisions(worktree, calibrate, base_rev=None, head_rev=None):
+    """The base and head commits to measure: by default, the checkout's HEAD and its merge-base with origin/master.
+    A named head is measured as committed, so the checkout's own state doesn't matter then."""
+    if head_rev:
+        head = commit_of(head_rev, worktree)
+    else:
+        # Untracked files never reach a push, so notes and scratch files beside the code don't count as a dirty tree.
+        if git(["status", "--porcelain", "--untracked-files=no"], worktree):
+            sys.exit("Refusing to run: the worktree has uncommitted changes, so the measured head "
+                     "is not what you would push.")
+        head = git(["rev-parse", "HEAD"], worktree)
     if calibrate:
         return head, head  # A-vs-A: the same build in both arms
+    if base_rev:
+        base = commit_of(base_rev, worktree)
+        if base == head:
+            sys.exit("Refusing to run: the base and the head are the same commit, so there is nothing to measure.")
+        return base, head
     print("Fetching origin master ...")
     sh(["git", "fetch", "origin", "master"], cwd=worktree)
-    base = git(["merge-base", "HEAD", "origin/master"], worktree)
+    base = git(["merge-base", head, "origin/master"], worktree)
     if base == head:
         sys.exit("Refusing to run: HEAD is the merge-base, so there is nothing to measure.")
     return base, head
@@ -447,6 +464,11 @@ def main():
                     help="the seed each round's function orders are drawn from (default: a new one every run)")
     ap.add_argument("--ladybird", default=os.getcwd(), metavar="DIR",
                     help="the Ladybird checkout to measure (default: the current directory)")
+    ap.add_argument("--base", metavar="REV",
+                    help="the commit to measure against (default: the head's merge-base with origin/master); "
+                         "with --head, this measures any two commits, e.g. a master commit against its parent")
+    ap.add_argument("--head", metavar="REV",
+                    help="the commit to measure (default: the checkout's HEAD, which must have no uncommitted changes)")
     ap.add_argument("--worktree-root", default=os.path.join(bench_plan.cache_root(), "worktrees"),
                     metavar="DIR", help="where the two arms' worktrees live")
     ap.add_argument("--dry-run", action="store_true")
@@ -464,12 +486,14 @@ def main():
     source_repo = os.path.dirname(source_repo) if source_repo.endswith(".git") else worktree
     suites = args.benchmarks.split(",")
 
-    base_sha, head_sha = resolve_revisions(worktree, args.calibrate)
+    if args.calibrate and args.base:
+        ap.error("--calibrate measures one build against itself, so it takes no --base")
+    base_sha, head_sha = resolve_revisions(worktree, args.calibrate, args.base, args.head)
     if args.calibrate:
         print(f"A-vs-A of {head_sha[:11]}" +
               ("" if args.fixed_layout else ": two builds, a fresh function order per round"))
     else:
-        print(f"baseline (merge-base): {base_sha[:11]}")
+        print(f"baseline ({'--base' if args.base else 'merge-base'}): {base_sha[:11]}")
         print(f"branch head:           {head_sha[:11]}")
 
     plan = bench_plan.round_plan(args.rounds)

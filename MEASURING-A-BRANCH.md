@@ -49,6 +49,12 @@ cd /path/to/ladybird-worktrees/my-branch
 
 That fetches `origin/master`, takes the merge-base as the baseline, and refuses to run if the checkout has uncommitted tracked changes — the thing measured has to be the thing you push. Untracked files are ignored — so notes beside the code are fine.
 
+To measure two commits that are already on master — a suspected regression against its parent, e.g. — name them, and the checkout’s own state doesn’t matter:
+
+```bash
+/path/to/web-benchmarks/bench_pr.py --ladybird /path/to/ladybird --base 52b23ec803f~ --head 52b23ec803f
+```
+
 The result is written to `pr-perf-section.md` in the current directory, and printed out to the terminal. Add `--dry-run` to see the plan and the estimate without running anything.
 
 ## Reading the output

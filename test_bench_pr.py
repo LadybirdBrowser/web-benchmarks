@@ -28,6 +28,41 @@ class Arguments(unittest.TestCase):
 
 
 
+class Revisions(unittest.TestCase):
+    @staticmethod
+    def make(tmp, commits):
+        """A repo with a line of empty commits, and their SHAs in order."""
+        subprocess.run(["git", "init", "-q", tmp], check=True)
+        for i in range(commits):
+            subprocess.run(["git", "-C", tmp, "-c", "user.name=bench", "-c", "user.email=bench@localhost", "commit",
+                            "-q", "--allow-empty", "--no-verify", "--no-gpg-sign", "-m", f"c{i}"], check=True)
+        return bench_pr.git(["rev-list", "--reverse", "HEAD"], tmp).split()
+
+    def test_a_named_base_and_head_are_measured_as_named_without_asking_origin(self):
+        # The repo has no origin at all, so a fetch or a merge-base with origin/master would fail.
+        with tempfile.TemporaryDirectory() as tmp:
+            shas = self.make(tmp, 3)
+            self.assertEqual(bench_pr.resolve_revisions(tmp, False, "HEAD~2", "HEAD~1"), (shas[0], shas[1]))
+
+    def test_a_named_head_ignores_uncommitted_changes_in_the_checkout(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            shas = self.make(tmp, 2)
+            with open(os.path.join(tmp, "tracked"), "w") as f:
+                f.write("x")
+            subprocess.run(["git", "-C", tmp, "add", "tracked"], check=True)
+            self.assertEqual(bench_pr.resolve_revisions(tmp, False, shas[0], shas[1]), (shas[0], shas[1]))
+            with self.assertRaises(SystemExit):
+                bench_pr.resolve_revisions(tmp, False, shas[0])
+
+    def test_a_base_that_names_no_commit_or_the_head_itself_is_refused(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            shas = self.make(tmp, 1)
+            with self.assertRaises(SystemExit):
+                bench_pr.resolve_revisions(tmp, False, "no-such-rev", shas[0])
+            with self.assertRaises(SystemExit):
+                bench_pr.resolve_revisions(tmp, False, shas[0], "HEAD")
+
+
 class FailingSuites(unittest.TestCase):
     """run_pair over a stand-in run_suite that fails for the arms given: per attempt, the set of arms that fail."""
 
