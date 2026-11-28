@@ -214,15 +214,62 @@ class RunnableExecutables(unittest.TestCase):
         with tempfile.TemporaryDirectory() as build:
             macos = "bin/Ladybird.app/Contents/MacOS"
             self.make(build, [f"{macos}/WebContent", f"{macos}/Ladybird", f"{macos}/Compositor"])
+            BrowserNames.rules(build, f"build Ladybird: phony {macos}/Ladybird\n")
             self.assertEqual(bench_pr.runnable_executables(build, "Darwin"),
                              [f"{macos}/Compositor", f"{macos}/WebContent", f"{macos}/Ladybird"])
 
     def test_elsewhere_the_libexec_helpers_are_relinked_and_then_the_browser(self):
         with tempfile.TemporaryDirectory() as build:
             self.make(build, ["libexec/WebContent", "libexec/RequestServer", "bin/Ladybird"])
+            BrowserNames.rules(build, "build Ladybird: phony bin/Ladybird\n")
             os.makedirs(os.path.join(build, "libexec/not-a-binary"))
             self.assertEqual(bench_pr.runnable_executables(build, "Linux"),
                              ["libexec/RequestServer", "libexec/WebContent", "bin/Ladybird"])
+
+    def test_the_browser_renamed_ladybird_still_comes_last(self):
+        # Since Ladybird's f23d3995acb and d55459a520d, the browser is ladybird and the helpers are ladybird-*.
+        with tempfile.TemporaryDirectory() as build:
+            macos = "bin/Ladybird.app/Contents/MacOS"
+            self.make(build, [f"{macos}/ladybird-render", f"{macos}/ladybird", f"{macos}/ladybird-gpu"])
+            self.assertEqual(bench_pr.runnable_executables(build, "Darwin"),
+                             [f"{macos}/ladybird-gpu", f"{macos}/ladybird-render", f"{macos}/ladybird"])
+        with tempfile.TemporaryDirectory() as build:
+            self.make(build, ["libexec/ladybird-render", "libexec/ladybird-net", "bin/ladybird"])
+            self.assertEqual(bench_pr.runnable_executables(build, "Linux"),
+                             ["libexec/ladybird-net", "libexec/ladybird-render", "bin/ladybird"])
+
+
+class BrowserNames(unittest.TestCase):
+    @staticmethod
+    def rules(build, text):
+        with open(os.path.join(build, "build.ninja"), "w") as f:
+            f.write(text)
+
+    def test_the_names_come_from_the_rules_of_the_revision_built(self):
+        with tempfile.TemporaryDirectory() as build:
+            self.rules(build, "build Ladybird: phony bin/Ladybird.app/Contents/MacOS/Ladybird\n"
+                              "build ladybird: phony bin/Ladybird.app/Contents/MacOS/Ladybird\n")
+            self.assertEqual(bench_pr.browser_target(build), "Ladybird", "macOS rules from before the rename")
+            self.assertEqual(bench_pr.browser_executable(build), "bin/Ladybird.app/Contents/MacOS/Ladybird")
+        with tempfile.TemporaryDirectory() as build:
+            self.rules(build, "build ladybird_impl: phony lib/libladybird_impl.a\nbuild ladybird: phony bin/ladybird\n")
+            self.assertEqual(bench_pr.browser_target(build), "ladybird")
+            self.assertEqual(bench_pr.browser_executable(build), "bin/ladybird")
+
+    def test_a_reused_tree_measures_the_revision_built_rather_than_a_leftover(self):
+        # A tree that built a revision from after the rename and then one from before holds both executables.
+        with tempfile.TemporaryDirectory() as build:
+            RunnableExecutables.make(build, ["bin/ladybird", "bin/Ladybird"])
+            self.rules(build, "build Ladybird: phony bin/Ladybird\n")
+            self.assertEqual(bench_pr.browser_executable(build, "Linux"), "bin/Ladybird")
+            self.rules(build, "build ladybird: phony bin/ladybird\n")
+            self.assertEqual(bench_pr.browser_executable(build, "Linux"), "bin/ladybird")
+
+    def test_without_rules_the_names_are_the_current_ones(self):
+        with tempfile.TemporaryDirectory() as build:
+            self.assertEqual(bench_pr.browser_target(build), "ladybird")
+            self.assertEqual(bench_pr.browser_executable(build, "Linux"), "bin/ladybird")
+            self.assertEqual(bench_pr.browser_executable(build, "Darwin"), "bin/Ladybird.app/Contents/MacOS/ladybird")
 
 
 if __name__ == "__main__":

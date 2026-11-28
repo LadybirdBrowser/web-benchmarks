@@ -125,10 +125,41 @@ def resolve_revisions(worktree, calibrate, base_rev=None, head_rev=None):
     return base, head
 
 
+def browser_rule(build_dir):
+    """The browser's CMake target and its executable (relative to the build directory) in a configured tree, as its
+    build rules name them, or None without rules. The browser is ladybird since Ladybird's f23d3995acb and d55459a520d
+    (2026-11-27), and Ladybird before them, and a merge-base can predate the rename. A tree from before can name a
+    ladybird target too (macOS rules do), so Ladybird wins where it exists."""
+    rules = os.path.join(build_dir, "build.ninja")
+    if not os.path.exists(rules):
+        return None
+    text = open(rules).read()
+    for target in ("Ladybird", "ladybird"):
+        match = re.search(rf"^build {target}: phony (\S+)", text, re.M)
+        if match:
+            return target, match.group(1)
+    return None
+
+
+def browser_target(build_dir):
+    rule = browser_rule(build_dir)
+    return rule[0] if rule else "ladybird"
+
+
+def browser_executable(build_dir, system=None):
+    """The browser's executable, relative to the build directory. It comes from the build rules, never from what the
+    directory holds: a reused tree keeps the executable another revision built under the other name. Without rules,
+    it's the current name."""
+    rule = browser_rule(build_dir)
+    if rule:
+        return rule[1]
+    darwin = (system or platform.system()) == "Darwin"
+    return "bin/Ladybird.app/Contents/MacOS/ladybird" if darwin else "bin/ladybird"
+
+
 def executable_in(tree):
-    if platform.system() == "Darwin":
-        return os.path.join(tree, "Build/distribution/bin/Ladybird.app/Contents/MacOS/Ladybird")
-    return os.path.join(tree, "Build/distribution/bin/Ladybird")
+    build_dir = build_dir_of(tree)
+    return os.path.join(build_dir, browser_executable(build_dir))
 
 
 def build_dir_of(tree):
@@ -149,11 +180,12 @@ def runnable_executables(build_dir, system=None):
     re-signs the whole bundle, which has to happen after every helper inside it has been relinked."""
     darwin = (system or platform.system()) == "Darwin"
     folder = "bin/Ladybird.app/Contents/MacOS" if darwin else "libexec"
-    browser = "bin/Ladybird.app/Contents/MacOS/Ladybird" if darwin else "bin/Ladybird"
+    browser = browser_executable(build_dir, system)
     path = os.path.join(build_dir, folder)
     names = sorted(os.listdir(path)) if os.path.isdir(path) else []
     helpers = [f"{folder}/{name}" for name in names if os.path.isfile(os.path.join(path, name))]
-    return [rel for rel in helpers if rel != browser] + [browser]
+    # NB: The default macOS volume holds Ladybird and ladybird as one file, listed under the name it was made with.
+    return [rel for rel in helpers if rel.lower() != browser.lower()] + [browser]
 
 
 class ArmLayout:
@@ -294,12 +326,16 @@ def ensure_worktree(slot, sha, source_repo, worktree_root):
         # time: both arms then get the same compile line however old the commit is, and whatever the tree did before.
         steps = (*vcpkg_steps(env["VCPKG_ROOT"], tree),
                  ["cmake", "--preset", "Distribution", "-S", tree, "-B",
-                  os.path.join(tree, "Build/distribution"), "-DENABLE_LTO_FOR_RELEASE=ON"],
-                 ["cmake", "--build", os.path.join(tree, "Build/distribution"), "--target", "Ladybird"])
+                  os.path.join(tree, "Build/distribution"), "-DENABLE_LTO_FOR_RELEASE=ON"])
         for step in steps:
             rc = subprocess.run(step, cwd=tree, env=env, stdout=lf, stderr=subprocess.STDOUT).returncode
             if rc != 0:
                 sys.exit(f"Build failed for {slot} at {sha[:11]}; see {log}")
+        # The browser's target is named in the configured rules, since a merge-base can predate its rename.
+        target = browser_target(build_dir_of(tree))
+        build = ["cmake", "--build", build_dir_of(tree), "--target", target]
+        if subprocess.run(build, cwd=tree, env=env, stdout=lf, stderr=subprocess.STDOUT).returncode != 0:
+            sys.exit(f"Build failed for {slot} at {sha[:11]}; see {log}")
     open(stamp, "w").write(f"{sha} {BUILD_STAMP}")
     return tree
 
@@ -404,8 +440,8 @@ def on_ac_power():
 def machine_state():
     load1 = os.getloadavg()[0]
     ncpu = os.cpu_count() or 1
-    pattern = ("Ladybird.app/Contents/MacOS/Ladybird" if platform.system() == "Darwin"
-               else "bin/Ladybird")
+    pattern = ("Ladybird.app/Contents/MacOS/[Ll]adybird( |$)" if platform.system() == "Darwin"
+               else "bin/[Ll]adybird( |$)")
     running = bool(sh(["pgrep", "-f", pattern], check=False).stdout.strip())
     return on_ac_power(), load1, ncpu, running, thermal_state()
 

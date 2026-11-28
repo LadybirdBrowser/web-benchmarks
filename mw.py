@@ -116,10 +116,16 @@ def main():
     parser.add_argument("--timeout", type=float, default=120)
     parser.add_argument("--jitless", dest="jit", action="store_false", help="Run Chromium with its JIT disabled")
     parser.add_argument("--ladybird-executable",
-                        default=os.path.join(os.environ.get("LADYBIRD_SOURCE_DIR", os.path.expanduser("~/src/ladybird")),
-                                             "Build", "release", "bin", "Ladybird"))
+                        help="default: the browser that Build/release of $LADYBIRD_SOURCE_DIR (or ~/src/ladybird) builds")
     parser.add_argument("--chromium-executable", default="/snap/bin/chromium")
     args = parser.parse_args()
+    if not args.ladybird_executable:
+        # NB: The tree's build rules name the browser, which is ladybird since Ladybird's f23d3995acb (2026-11-27) and
+        #     Ladybird before it; the directory can hold both after a rebuild across the rename.
+        import bench_pr
+        build_dir = os.path.join(os.environ.get("LADYBIRD_SOURCE_DIR", os.path.expanduser("~/src/ladybird")),
+                                 "Build", "release")
+        args.ladybird_executable = os.path.join(build_dir, bench_pr.browser_executable(build_dir))
 
     for name in args.tests:
         test = resolve_test(name)
