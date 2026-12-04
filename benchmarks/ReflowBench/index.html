@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>ReflowBench</title>
+<style>
+    body { font: 13px/1.4 Helvetica, Arial, sans-serif; margin: 16px; color: #222; }
+    h1 { font-size: 20px; margin: 0 0 4px; }
+    #status { margin: 0 0 12px; color: #555; }
+    table { border-collapse: collapse; margin-bottom: 16px; }
+    th, td { padding: 2px 10px; text-align: right; border-bottom: 1px solid #eee; white-space: nowrap; }
+    th:first-child, td:first-child { text-align: left; }
+    caption { text-align: left; font-weight: bold; padding: 8px 0 2px; }
+    .failed td { color: #b00; text-align: left; }
+    #arena { position: absolute; left: 760px; top: 16px; width: 1200px; height: 900px; border: 1px solid #ccc; }
+</style>
+</head>
+<body>
+<h1>ReflowBench</h1>
+<p id="status">Starting</p>
+<div id="tables"></div>
+<iframe id="arena" title="arena"></iframe>
+<script src="reflowbench.js"></script>
+<script src="tests/independent.js"></script>
+<script src="tests/islands.js"></script>
+<script src="tests/scrolled.js"></script>
+<script src="tests/frontier.js"></script>
+<script src="tests/patterns.js"></script>
+<script src="tests/dependent.js"></script>
+<script src="tests/storms.js"></script>
+<script src="tests/triggers.js"></script>
+<script>
+"use strict";
+(function () {
+    const status = document.querySelector("#status");
+    const tables = document.querySelector("#tables");
+    const bodies = new Map();
+    const format = (microseconds) => microseconds >= 100 ? microseconds.toFixed(0) : microseconds >= 10 ? microseconds.toFixed(1) : microseconds.toFixed(2);
+
+    for (const category of ReflowBench.categories) {
+        const table = document.createElement("table");
+        table.innerHTML = `<caption></caption><thead><tr><th>test</th><th>read µs</th><th>read + flush µs</th></tr></thead><tbody></tbody>`;
+        table.querySelector("caption").textContent = `${category.title}. ${category.blurb}`;
+        tables.appendChild(table);
+        bodies.set(category.id, table.querySelector("tbody"));
+    }
+
+    ReflowBench.run({
+        onResult(result, iteration) {
+            status.textContent = `Running ${result.category}/${result.id}`;
+            if (iteration !== 0)
+                return;
+            const row = document.createElement("tr");
+            if (result.ok) {
+                row.innerHTML = `<td></td><td>${format(result.readMicroseconds)}</td><td>${format(result.flushMicroseconds)}</td>`;
+            } else {
+                row.className = "failed";
+                row.innerHTML = `<td></td><td colspan="2"></td>`;
+                row.lastChild.textContent = result.error;
+            }
+            row.firstChild.textContent = result.id;
+            bodies.get(result.category).appendChild(row);
+        },
+        onDone(iterations) {
+            const last = iterations[iterations.length - 1];
+            status.textContent = `Done in ${(last.wallMilliseconds / 1000).toFixed(1)} s over ${last.elements} elements. ` +
+                `Geometric mean: read ${format(last.readGeomeanMicroseconds)} µs, read + flush ${format(last.flushGeomeanMicroseconds)} µs. ` +
+                `${last.failed.length} failed.`;
+            document.title = `ReflowBench ${format(last.readGeomeanMicroseconds)}`;
+        },
+    });
+})();
+</script>
+</body>
+</html>

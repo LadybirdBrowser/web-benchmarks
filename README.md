@@ -49,6 +49,11 @@ modes, style invalidation, text shaping, JS, canvas, SVG, parsing, shadow DOM,
 events, editing, observers, timers, URL/history, storage). See
 `benchmarks/MicroWeb/README.md` for the comparison workflow against Chromium.
 
+`ReflowBench` measures what a geometry read costs while layout is pending: about
+230 write-then-read scenarios that run in about 12 seconds. See
+`benchmarks/ReflowBench/README.md`, which also describes a tool that compares
+Chrome, Firefox, WebKit and Ladybird on a Mac.
+
 To run any benchmark under Chromium for comparison, pass `--browser chromium`
 (and typically `--jitless`, which disables the V8 JIT for an engine-vs-engine
 comparison):

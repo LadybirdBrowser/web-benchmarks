@@ -214,6 +214,7 @@ def run_benchmark(benchmark_path, runner_url, benchmark_params, ladybird_argumen
 def main():
     available_benchmarks = {
         "MicroWeb": { "runner_url": "index.html", "timeout": 30, "split_by_directory": True },
+        "ReflowBench": { "runner_url": "index.html", "timeout": 30 },
         "Speedometer2": { "runner_url": "index.html" },
         "Speedometer3": { "runner_url": "index.html" },
         "StyleBench": { "runner_url": "index.html" },
