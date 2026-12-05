@@ -21,6 +21,7 @@
 <div id="tables"></div>
 <iframe id="arena" title="arena"></iframe>
 <script src="reflowbench.js"></script>
+<script src="rounds.js"></script>
 <script src="tests/independent.js"></script>
 <script src="tests/islands.js"></script>
 <script src="tests/scrolled.js"></script>
@@ -63,7 +64,8 @@
         },
         onDone(iterations) {
             const last = iterations[iterations.length - 1];
-            status.textContent = `Done in ${(last.wallMilliseconds / 1000).toFixed(1)} s over ${last.elements} elements. ` +
+            status.textContent = `Done in ${(last.wallMilliseconds / 1000).toFixed(1)} s over ${last.elements} elements ` +
+                `(${(last.timedMilliseconds / 1000).toFixed(1)} s in the timed loops). ` +
                 `Geometric mean: read ${format(last.readGeomeanMicroseconds)} µs, read + flush ${format(last.flushGeomeanMicroseconds)} µs. ` +
                 `${last.failed.length} failed.`;
             document.title = `ReflowBench ${format(last.readGeomeanMicroseconds)}`;

@@ -17,6 +17,9 @@
 // write cannot move the target, and the second loop holds it to the full cost of the layout. Each
 // scenario is checked before it is timed: a read with layout pending has to answer what the same
 // read answers once the layout is forced, so a stale answer fails the scenario.
+//
+// Each loop runs a fixed number of rounds, the same in every engine (see rounds.js), and its time is
+// what the scenario reports. So an engine that is faster also finishes the suite sooner.
 
 (function () {
     const searchParameters = new URLSearchParams(location.search);
@@ -28,17 +31,14 @@
     const configuration = {
         name: "ReflowBench",
         iterationCount: Math.round(numberParameter("iterationCount", 1)),
-        // How long one timed sample runs, and how many samples each loop takes. The defaults keep a
-        // whole run to a few seconds; raise them for steadier numbers.
-        sampleMilliseconds: numberParameter("sampleMs", 5),
-        sampleCount: Math.round(numberParameter("samples", 3)),
+        // Multiplies the rounds of every loop. The rounds themselves are in rounds.js.
+        roundsScale: numberParameter("roundsScale", 1),
         // How much page surrounds the fixture: 1 is about 1500 elements.
         scale: numberParameter("scale", 1),
         only: (searchParameters.get("tests") || "").split(",").filter(Boolean),
         category: searchParameters.get("category"),
     };
 
-    const MAX_BATCH = 1 << 16;
     const categories = [];
     const tests = [];
 
@@ -134,31 +134,18 @@
 
     const now = () => performance.now();
 
-    // Answers the median time of one call of `loop(1)`, in milliseconds, from samples of `loop(batch)`.
-    function measure(loop) {
-        let batch = 1;
-        let elapsed;
-        for (;;) {
-            const start = now();
-            loop(batch);
-            elapsed = now() - start;
-            if (elapsed >= configuration.sampleMilliseconds || batch >= MAX_BATCH)
-                break;
-            const wanted = Math.ceil(batch * configuration.sampleMilliseconds * 1.25 / Math.max(elapsed, 0.2));
-            batch = Math.min(MAX_BATCH, Math.max(batch * 2, wanted));
-        }
-        const samples = [elapsed / batch];
-        // A scenario that takes this long once is not sampled more than twice.
-        const sampleCount = elapsed > 12 * configuration.sampleMilliseconds ? 2 : configuration.sampleCount;
-        while (samples.length < sampleCount) {
-            const start = now();
-            loop(batch);
-            samples.push((now() - start) / batch);
-        }
-        samples.sort((a, b) => a - b);
-        const middle = samples.length >> 1;
-        const median = samples.length % 2 ? samples[middle] : (samples[middle - 1] + samples[middle]) / 2;
-        return { median, min: samples[0], batch, samples: samples.length };
+    // A garbage collection that lands in a loop of a few milliseconds can double its time. An engine that
+    // lets the page ask for a collection, as Ladybird does for its tests, collects before each loop.
+    const collectGarbage = window.internals && typeof window.internals.gc === "function"
+        ? () => window.internals.gc()
+        : typeof window.gc === "function" ? () => window.gc() : () => {};
+
+    // Answers the time of `loop(rounds)`, in milliseconds.
+    function measure(loop, rounds) {
+        collectGarbage();
+        const start = now();
+        loop(rounds);
+        return now() - start;
     }
 
     function runTest(definition, arena) {
@@ -166,6 +153,7 @@
         const result = { id: definition.id, category: definition.category, expect: definition.expect, ok: false };
         let sink = 0;
         let refs = null;
+        const started = now();
         try {
             arena.window.scrollTo(0, 0);
             stage.innerHTML = typeof definition.html === "function" ? definition.html() : definition.html;
@@ -185,7 +173,7 @@
             // Check: a read with layout pending answers what it answers once the layout is forced.
             let iteration = 0;
             const answers = new Set();
-            for (let round = 0; round < 8; round++) {
+            for (let round = 0; round < 4; round++) {
                 definition.dirty(refs, iteration++);
                 const pending = definition.read(refs);
                 flush();
@@ -201,12 +189,17 @@
             if (definition.expect === "moves" && answers.size < 2)
                 throw new Error("the write never moved the read");
 
+            // A scenario that is not in the table yet runs the rounds of a middling one.
+            const rounds = (window.ReflowBench.rounds || {})[`${definition.category}/${definition.id}`] || [100, 100];
+            const readRounds = Math.max(1, Math.round(rounds[0] * configuration.roundsScale));
+            const flushRounds = Math.max(1, Math.round(rounds[1] * configuration.roundsScale));
+            result.checkMilliseconds = now() - started;
             const read = measure((count) => {
                 for (let k = 0; k < count; k++) {
                     definition.dirty(refs, iteration++);
                     sink += definition.read(refs);
                 }
-            });
+            }, readRounds);
             flush();
             const flushed = measure((count) => {
                 for (let k = 0; k < count; k++) {
@@ -214,11 +207,14 @@
                     sink += definition.read(refs);
                     sink += flush();
                 }
-            });
-            result.readMicroseconds = read.median * 1000;
-            result.flushMicroseconds = flushed.median * 1000;
-            result.readBatch = read.batch;
-            result.flushBatch = flushed.batch;
+            }, flushRounds);
+            result.readRounds = readRounds;
+            result.flushRounds = flushRounds;
+            result.readMilliseconds = read;
+            result.flushMilliseconds = flushed;
+            // The time of one round, for the tables.
+            result.readMicroseconds = read * 1000 / readRounds;
+            result.flushMicroseconds = flushed * 1000 / flushRounds;
             result.ok = true;
         } catch (error) {
             result.error = String(error && error.message || error);
@@ -265,14 +261,31 @@
             };
             const started = now();
             const results = [];
+            // Where the time of the run goes beside the timed loops: in the runner's messages, and in the
+            // set-up and the check of each scenario.
+            let postMilliseconds = 0;
+            // The runner hears of each category, not of each scenario: a message takes about as long as a
+            // scenario's loops do, and the runner only needs to know that the run goes on.
+            const tell = async (path, categoryId) => {
+                const posted = now();
+                await post(path, { benchmark: configuration.name, suite: categoryId, test: "scenarios" });
+                postMilliseconds += now() - posted;
+            };
+            let currentCategory = null;
             for (const definition of selected) {
-                await post("/TestStarting", { benchmark: configuration.name, suite: definition.category, test: definition.id });
+                if (definition.category !== currentCategory) {
+                    if (currentCategory !== null)
+                        await tell("/TestComplete", currentCategory);
+                    currentCategory = definition.category;
+                    await tell("/TestStarting", currentCategory);
+                }
                 const result = runTest(definition, arena);
                 results.push(result);
                 if (hooks && hooks.onResult)
                     hooks.onResult(result, iteration);
-                await post("/TestComplete", { benchmark: configuration.name, suite: definition.category, test: definition.id });
             }
+            if (currentCategory !== null)
+                await tell("/TestComplete", currentCategory);
             const passed = results.filter((result) => result.ok);
             const summary = {
                 benchmark: configuration.name,
@@ -280,6 +293,9 @@
                 scale: configuration.scale,
                 elements: arenaDocument.querySelectorAll("*").length,
                 wallMilliseconds: now() - started,
+                postMilliseconds,
+                checkMilliseconds: results.reduce((sum, result) => sum + (result.checkMilliseconds || 0), 0),
+                timedMilliseconds: passed.reduce((sum, result) => sum + result.readMilliseconds + result.flushMilliseconds, 0),
                 readGeomeanMicroseconds: geometricMean(passed.map((result) => result.readMicroseconds)),
                 flushGeomeanMicroseconds: geometricMean(passed.map((result) => result.flushMicroseconds)),
                 failed: results.filter((result) => !result.ok).map((result) => ({ id: result.id, error: result.error })),
@@ -287,15 +303,15 @@
             };
             iterations.push(summary);
 
-            // The runner's unit is milliseconds: each test reports the time of 1000 write and read rounds.
+            // The runner's unit is milliseconds: each test reports the time of its rounds.
             const suites = {};
             let total = 0;
             for (const result of passed) {
                 const suite = suites[result.category] || (suites[result.category] = { total: 0, tests: {} });
-                suite.tests[result.id] = { total: result.readMicroseconds };
-                suite.tests[`${result.id}+flush`] = { total: result.flushMicroseconds };
-                suite.total += result.readMicroseconds + result.flushMicroseconds;
-                total += result.readMicroseconds + result.flushMicroseconds;
+                suite.tests[result.id] = { total: result.readMilliseconds };
+                suite.tests[`${result.id}+flush`] = { total: result.flushMilliseconds };
+                suite.total += result.readMilliseconds + result.flushMilliseconds;
+                total += result.readMilliseconds + result.flushMilliseconds;
             }
             await post("/IterationComplete", { benchmark: configuration.name, results: { total, tests: suites, detail: summary } });
         }

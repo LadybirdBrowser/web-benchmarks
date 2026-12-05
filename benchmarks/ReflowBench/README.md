@@ -68,10 +68,15 @@ With the runner of this repository, as for the other suites:
 ./run.py --executable "$LADYBIRD/Build/release/bin/Ladybird" --benchmarks ReflowBench -o lb.json
 ```
 
-The runner takes milliseconds and prints seconds. Each test reports the time of 1000 rounds, so the
-number the runner prints is milliseconds per round: `0.0827` is 82.7 microseconds for one write and
-one read. The read loop is the test `<id>`, and the flush loop is the test `<id>+flush`. A scenario
-that fails its check reports no time.
+Each loop runs a fixed number of rounds, the same in every engine and on every machine. `rounds.js`
+holds them for each scenario: between 5 for the slowest and 20000 for the fastest, chosen once so that
+each loop took about 4 milliseconds in Ladybird at the time. A test reports the time of its rounds,
+which the runner prints in seconds. So a faster engine gets smaller numbers and also finishes the
+suite sooner. The read loop is the test `<id>`, and the flush loop is the test `<id>+flush`. A
+scenario that fails its check reports no time.
+
+The rounds are not to be changed to follow an engine that got faster, as that would hand the time it
+saved back. `tools/rounds.py` writes the table, for a new scenario.
 
 To compare engines on a Mac, `tools/engines.py` runs the suite headless in Chrome, Firefox, WebKit
 and Ladybird, one at a time, and prints one table for each loop, with the tests where Ladybird is
@@ -91,12 +96,11 @@ The page also runs when it is opened from any web server. Query parameters:
 | `iterationCount` | 1 | How many times the whole suite runs. |
 | `tests` | all | Test ids, separated by commas. |
 | `category` | all | One category. |
-| `sampleMs` | 5 | How long one timed sample runs. |
-| `samples` | 3 | How many samples each loop takes. The median is reported. |
+| `roundsScale` | 1 | Multiplies the rounds of every loop. |
 | `scale` | 1 | How much page surrounds the fixture. 1 is about 1500 elements. |
 
-The defaults keep a run short. For steadier numbers, raise `sampleMs` and `samples`. Safari and
-WebKit round `performance.now()` to a millisecond, so their numbers are coarser at the defaults.
+The defaults keep a run short. For steadier numbers, raise `roundsScale` or run more iterations. Safari
+and WebKit round `performance.now()` to a millisecond, so their numbers are coarser at the defaults.
 
 ## Adding a scenario
 

@@ -169,7 +169,7 @@ def main():
     parser.add_argument("--no-webkit", action="store_true", help="Leave out WebKit, which needs macOS and swiftc")
     parser.add_argument("--engines", help="Only these engines, separated by commas")
     parser.add_argument("--iterations", type=int, default=3)
-    parser.add_argument("--query", default="", help="More query parameters for the page, such as tests=a,b or sampleMs=20")
+    parser.add_argument("--query", default="", help="More query parameters for the page, such as tests=a,b or roundsScale=4")
     parser.add_argument("--timeout", type=int, default=120)
     parser.add_argument("--output", help="Directory for one JSON file per engine")
     parser.add_argument("--from-json", help="Print the tables from a directory --output wrote, without running anything")
