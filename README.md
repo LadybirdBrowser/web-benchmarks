@@ -54,6 +54,15 @@ events, editing, observers, timers, URL/history, storage). See
 `benchmarks/ReflowBench/README.md`, which also describes a tool that compares
 Chrome, Firefox, WebKit and Ladybird on a Mac.
 
+`JetStream3` is all of JetStream 3.0, imported from the `JetStream3.0` branch
+of https://github.com/WebKit/JetStream at commit
+`06785cf861ac44855f168cbbe829278c2802e6de`. It is a training workload for
+builds with profile-guided optimization, and it runs only when `--benchmarks`
+names it. The JetStream3 benchmark of js-benchmarks is a different one, which
+runs five of its JavaScript workloads in the JavaScript shell. `--iterations`
+counts runs of the whole suite, and each workload keeps its own iteration
+count. `web-benchmarks.js` reports its progress and results to the runner.
+
 To run any benchmark under Chromium for comparison, pass `--browser chromium`
 (and typically `--jitless`, which disables the V8 JIT for an engine-vs-engine
 comparison):

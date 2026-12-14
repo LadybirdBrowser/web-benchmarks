@@ -212,7 +212,9 @@ def run_benchmark(benchmark_path, runner_url, benchmark_params, ladybird_argumen
 
 
 def main():
+    # A benchmark with "default": False runs only when --benchmarks names it.
     available_benchmarks = {
+        "JetStream3": { "runner_url": "index.html", "timeout": 300, "default": False },
         "MicroWeb": { "runner_url": "index.html", "timeout": 30, "split_by_directory": True },
         "ReflowBench": { "runner_url": "index.html", "timeout": 30 },
         "Speedometer2": { "runner_url": "index.html" },
@@ -228,7 +230,7 @@ def main():
 
     parser = argparse.ArgumentParser(description="Speedometer benchmark runner")
     parser.add_argument("--executable", type=str, help="Path to Ladybird executable", required=True)
-    parser.add_argument("--benchmarks", type=str, help="Benchmarks to run (comma-separated)", default="all")
+    parser.add_argument("--benchmarks", type=str, help="Benchmarks to run (comma-separated); \"all\" runs the default ones", default="all")
     parser.add_argument("--iterations", type=int, help="Number of iterations to run")
     parser.add_argument("--show-window", action="store_true", help="Show the browser window during the test run")
     parser.add_argument("--output", "-o", default="results.json", help="JSON output file name.")
@@ -242,7 +244,7 @@ def main():
 
     benchmarks = {}
     if args.benchmarks == "all":
-        benchmarks = available_benchmarks
+        benchmarks = {name: benchmark for name, benchmark in available_benchmarks.items() if benchmark.get("default", True)}
     else:
         for benchmark_arg in args.benchmarks.split(","):
             assert benchmark_arg in available_benchmarks, f"Invalid benchmark argument: {benchmark_arg}"
