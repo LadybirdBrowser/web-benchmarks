@@ -68,6 +68,29 @@ def extract_scores(data):
     return scores
 
 
+MEMORY_METRICS = {"end_memory": "Memory at end (MB)", "peak_memory": "Peak memory (MB)"}
+
+
+def extract_memory(data):
+    """{(benchmark, process): {metric: mean bytes}} for the results that have memory; the total has None as its process."""
+    memory = {}
+    for benchmark, tests in data.items():
+        for metric in MEMORY_METRICS:
+            summary = tests.get("_total", {}).get(metric)
+            if not summary:
+                continue
+            for process, footprint in (*summary["processes"].items(), (None, summary)):
+                memory.setdefault((benchmark, process), {})[metric] = footprint["mean"]
+    return memory
+
+
+def format_memory_change(old, new):
+    if old is None or new is None:
+        return "—"
+    change = f" ({(new - old) / old * 100:+.1f}%)" if old else ""
+    return f"{old / 1e6:.1f} → {new / 1e6:.1f}{change}"
+
+
 def main():
     parser = argparse.ArgumentParser(description="Compare JavaScript benchmark results (old vs new).")
     parser.add_argument("-o", "--old", required=True, help="Old JSON results file.")
@@ -165,6 +188,18 @@ def main():
             "Speedup"
         ],
     ))
+
+    old_memory = extract_memory(old_data)
+    new_memory = extract_memory(new_data)
+    metrics = [metric for metric in MEMORY_METRICS
+               if any(metric in memory for memory in (*old_memory.values(), *new_memory.values()))]
+    memory_table = []
+    for key in sorted(old_memory.keys() | new_memory.keys(), key=lambda key: (key[0], key[1] is None, key[1] or "")):
+        old, new = old_memory.get(key, {}), new_memory.get(key, {})
+        memory_table.append([key[0], key[1] or "Total"] + [format_memory_change(old.get(metric), new.get(metric)) for metric in metrics])
+    if memory_table:
+        print()
+        print(tabulate(memory_table, headers=["Benchmark", "Process"] + [MEMORY_METRICS[metric] for metric in metrics]))
 
 
 if __name__ == "__main__":
