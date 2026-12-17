@@ -16,6 +16,8 @@ def confidence_interval(data, confidence=0.95):
 
 
 def format_mean_confidence_interval(data):
+    if not data:
+        return "—"
     lo, hi = confidence_interval(data)
     mean = statistics.mean(data)
     if lo == hi:
