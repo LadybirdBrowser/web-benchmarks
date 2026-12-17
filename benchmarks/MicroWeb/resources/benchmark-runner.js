@@ -85,7 +85,8 @@ async function runBenchmark() {
             const state = await waitForTest(path);
             if (state.values.length !== iterationCount)
                 throw new Error(`${path} produced ${state.values.length} values, expected ${iterationCount}`);
-            testResults.push({ suite, name, values: state.values });
+            // Copy the timings into this realm so the iframe's array doesn't keep its document alive.
+            testResults.push({ suite, name, values: Array.from(state.values) });
         } catch (error) {
             failedTests.push({ path, message: String(error && error.message || error) });
             console.error(`MicroWeb: ${path} failed: ${error}`);
