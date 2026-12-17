@@ -16,6 +16,8 @@ from urllib.parse import urlencode, urlunparse
 
 from tabulate import tabulate
 
+from process_memory import MemoryUnavailable, measure_memory
+
 # How long the browser gets to launch, load the page, and start running the first test.
 STARTUP_TIMEOUT_SECONDS = 10
 
@@ -24,6 +26,14 @@ SHUTDOWN_GRACE_PERIOD_SECONDS = 10
 
 test_results = {}
 benchmark_totals = {}
+
+# {benchmark: {metric: [{process name: bytes} for every launch]}}
+benchmark_memory = {}
+
+# What benchmark_memory's metrics are called in the tables. Only macOS reports the peak.
+MEMORY_METRICS = {"end_memory": "Memory at end (MB)", "peak_memory": "Peak memory (MB)"}
+
+
 def append_table_data(benchmark, results):
     def append_tests_recursively(benchmark, json_object, suite=None, test=None):
         if isinstance(json_object, dict):
@@ -57,6 +67,30 @@ def append_table_data(benchmark, results):
         if "reported_score" not in benchmark_totals[benchmark]:
             benchmark_totals[benchmark]["reported_score"] = []
         benchmark_totals[benchmark]["reported_score"].append(results["score"])
+
+
+def summarize(runs):
+    return {
+        "mean": statistics.mean(runs),
+        "stdev": statistics.stdev(runs) if len(runs) > 1 else 0.0,
+        "min": min(runs),
+        "max": max(runs),
+        "runs": runs,
+    }
+
+
+def summarize_memory(launches, processes):
+    """The total over all processes, and each process under "processes". One that wasn't running used no memory, so it
+    counts as 0: every process has a value for every launch, and they add up to the total."""
+    summary = summarize([sum(launch.values()) for launch in launches])
+    summary["processes"] = {process: summarize([launch.get(process, 0) for launch in launches]) for process in processes}
+    return summary
+
+
+def format_megabytes(summary):
+    mean = f"{summary['mean'] / 1e6:.1f}"
+    return f"{mean} ± {summary['stdev'] / 1e6:.1f}" if len(summary["runs"]) > 1 else mean
+
 
 class BenchmarkHTTPRequestHandler(SimpleHTTPRequestHandler):
     def do_POST(self):
@@ -95,6 +129,16 @@ class BenchmarkHTTPRequestHandler(SimpleHTTPRequestHandler):
             self.end_headers()
 
         elif self.path == "/BenchmarkComplete":
+            content_length = int(self.headers['Content-Length'])
+            json_data = json.loads(self.rfile.read(content_length).decode('utf-8'))
+            # Every test has been timed by now, so measuring can't disturb any.
+            try:
+                memory = measure_memory(self.server.running_ladybird_process.pid)
+                for metric, processes in memory.items():
+                    benchmark_memory.setdefault(json_data["benchmark"], {}).setdefault(metric, []).append(processes)
+            except MemoryUnavailable as error:
+                print(f"Error: Can't measure the browser's memory: {error}", file=sys.stderr)
+                self.server.memory_unavailable = True
             self.server.phase = "finished"
             def run_callback():
                 if self.server.running_ladybird_process:
@@ -119,6 +163,7 @@ class BenchmarkHTTPServer(HTTPServer):
 def start_http_server():
     server = BenchmarkHTTPServer(('localhost', 0), BenchmarkHTTPRequestHandler)
     server.running_ladybird_process = None
+    server.memory_unavailable = False
     server.last_progress_time = time.monotonic()
     server.current_test = None
     server.phase = "startup"
@@ -178,7 +223,7 @@ def run_benchmark(benchmark_path, runner_url, benchmark_params, ladybird_argumen
                 if server.phase != "finished":
                     print(f"Error: Benchmark process exited with status {process.returncode} before completing.", file=sys.stderr)
                     return False
-                return True
+                return not server.memory_unavailable
             except subprocess.TimeoutExpired:
                 stalled_time = time.monotonic() - server.last_progress_time
                 if server.phase == "startup":
@@ -193,7 +238,7 @@ def run_benchmark(benchmark_path, runner_url, benchmark_params, ladybird_argumen
                     if stalled_time > SHUTDOWN_GRACE_PERIOD_SECONDS:
                         process.kill()
                         process.wait()
-                        return True
+                        return not server.memory_unavailable
 
         process.kill()
         process.wait()
@@ -301,6 +346,18 @@ def main():
     for benchmark in failed_benchmarks:
         test_results.pop(benchmark, None)
         benchmark_totals.pop(benchmark, None)
+        benchmark_memory.pop(benchmark, None)
+
+    # A benchmark is only in the results with both its times and its memory.
+    for benchmark in test_results.keys() ^ benchmark_memory.keys():
+        for results in (test_results, benchmark_totals, benchmark_memory):
+            results.pop(benchmark, None)
+
+    # Every result lists the same processes, also the ones that only some benchmarks have running at the end.
+    processes = sorted({process for metrics in benchmark_memory.values() for launches in metrics.values()
+                        for launch in launches for process in launch})
+    memory_summaries = {benchmark: {metric: summarize_memory(launches, processes) for metric, launches in metrics.items()}
+                        for benchmark, metrics in benchmark_memory.items()}
 
     test_times_data = []
     for benchmark, suites in test_results.items():
@@ -332,6 +389,15 @@ def main():
     if benchmark_scores_data:
         print()
         print(tabulate(benchmark_scores_data, headers=["Benchmark", "Score Mean ± σ", "Score Range", "Time Mean ± σ (s)", "Time Range (s)"]))
+
+    memory_data = []
+    for benchmark, metrics in memory_summaries.items():
+        for process in processes:
+            memory_data.append([benchmark, process] + [format_megabytes(summary["processes"][process]) for summary in metrics.values()])
+        memory_data.append([benchmark, "Total"] + [format_megabytes(summary) for summary in metrics.values()])
+    if memory_data:
+        print()
+        print(tabulate(memory_data, headers=["Benchmark", "Process"] + [MEMORY_METRICS[metric] for metric in metrics]))
 
     # The format of this JSON output matches that generated by the js-benchmarks repository.
     formatted_results = {}
@@ -379,6 +445,10 @@ def main():
                     "max": max(scores),
                     "runs": scores
                 }
+
+    # Memory is in bytes.
+    for benchmark, results in formatted_results.items():
+        results["_total"].update(memory_summaries[benchmark])
 
     with open(args.output, "w") as f:
         json.dump(formatted_results, f, indent=4)
