@@ -155,8 +155,8 @@ A=~/.cache/ladybird-bench/e6b803be8dc..ad0ed72c4d0-20260909-002312
 
 ## Tests
 
-The planning logic, the analysis, the function-order logic, and bench_pr.py's own argument checks are covered by unit tests that need no browser or build:
+The planning logic, the analysis, the function-order logic, bench_pr.py's own argument checks, and the memory measuring are covered by unit tests that need no browser or build:
 
 ```bash
-python -m unittest test_bench_plan test_bench_compare test_bench_pr test_layout
+python -m unittest test_bench_plan test_bench_compare test_bench_pr test_layout test_process_memory
 ```
