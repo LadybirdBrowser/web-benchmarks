@@ -67,7 +67,8 @@ async function runBenchmark() {
         const state = await waitForTest();
         if (state.values.length !== iterationCount)
             throw new Error(`${path} produced ${state.values.length} values, expected ${iterationCount}`);
-        testResults.push({ name, values: state.values, unit: state.unit });
+        // Copy the timings into this realm so the iframe's array doesn't keep its document alive.
+        testResults.push({ name, values: Array.from(state.values), unit: state.unit });
         await post("/TestComplete", { benchmark: configuration.name, suite: "", test: name });
     }
 
