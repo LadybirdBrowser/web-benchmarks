@@ -63,6 +63,14 @@ runs five of its JavaScript workloads in the JavaScript shell. `--iterations`
 counts runs of the whole suite, and each workload keeps its own iteration
 count. `web-benchmarks.js` reports its progress and results to the runner.
 
+`--browser-argument` passes an extra argument on to the browser, and can be given more than once. An argument that
+starts with a dash needs the `=` form:
+
+```bash
+./run.py --executable "${LADYBIRD_SOURCE_DIR}/Build/distribution/bin/ladybird" \
+    --browser-argument=--disable-sandbox --output results.json
+```
+
 To run any benchmark under Chromium for comparison, pass `--browser chromium`
 (and typically `--jitless`, which disables the V8 JIT for an engine-vs-engine
 comparison):

@@ -304,6 +304,7 @@ def main():
     parser.add_argument("--verbose", "-v", action="store_true", help="Show browser stdout in addition to stderr")
     parser.add_argument("--browser", choices=["ladybird", "chromium"], default="ladybird", help="Which browser the executable is; chromium gets Chromium-appropriate arguments")
     parser.add_argument("--jitless", action="store_true", help="Chromium only: disable the V8 JIT for a fairer engine comparison")
+    parser.add_argument("--browser-argument", action="append", default=[], metavar="ARGUMENT", help="An extra argument for the browser, as in --browser-argument=--disable-sandbox; may be given more than once")
     parser.add_argument("--split-suites", action="store_true", help="Launch a fresh browser per test category (for suites that support it), keeping session-aging effects out of individual results")
 
     args = parser.parse_args()
@@ -336,6 +337,7 @@ def main():
         ladybird_arguments = [args.executable, "--expose-internals-object"]
         if not args.show_window:
             ladybird_arguments += ["--headless=manual"]
+    ladybird_arguments += args.browser_argument
 
     benchmarks_dir = Path(__file__).parent / "benchmarks"
 
