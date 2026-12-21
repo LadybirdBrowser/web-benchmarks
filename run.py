@@ -239,6 +239,7 @@ def run_benchmark(benchmark_path, runner_url, benchmark_params, ladybird_argumen
                         break
                 elif phase == "finished":
                     if stalled_time > SHUTDOWN_GRACE_PERIOD_SECONDS:
+                        print(f"Warning: The browser did not exit within {SHUTDOWN_GRACE_PERIOD_SECONDS} seconds of being asked to quit, and was killed.", file=sys.stderr)
                         process.kill()
                         process.wait()
                         return not server.memory_unavailable
