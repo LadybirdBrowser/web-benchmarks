@@ -83,11 +83,11 @@ worst first:
 
 A run also reports how much memory the browser uses: each of its processes, and their total. Processes of the same name
 are added up. On Linux that is the resident set less the pages already freed with `MADV_FREE` (`Rss` - `LazyFree` in
-`/proc/<pid>/smaps_rollup`); on macOS it is `phys_footprint`. In `results.json`, the `_total` of each benchmark has it,
-in bytes, as:
+`/proc/<pid>/smaps_rollup`); on macOS it is `phys_footprint`; on Windows it is the private bytes of the process, which
+leave out memory that it shares. In `results.json`, the `_total` of each benchmark has it, in bytes, as:
 
 - `end_memory`: the footprint after the last test, before the browser exits.
-- `peak_memory`, on macOS only: the highest footprint each process ever had. The processes may have reached it at
+- `peak_memory`, on macOS and Windows: the highest footprint each process ever had. The processes may have reached it at
   different times, so their total can be higher than what the browser ever used at once. Linux doesn't keep track of
   this.
 
@@ -95,7 +95,7 @@ Every `processes` object in a file lists the same processes. One that wasn't run
 0, so the processes always add up to the total. A benchmark whose memory can't be measured is left out of the results,
 like any other failed benchmark.
 
-Shared memory counts in every process that maps it.
+On Linux and macOS, shared memory counts in every process that maps it.
 
 ## Comparing Results
 

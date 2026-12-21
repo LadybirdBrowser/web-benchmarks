@@ -4,7 +4,8 @@ import sys
 import unittest
 
 import run
-from process_memory import MemoryUnavailable, RUsageInfoV4, footprint_from_smaps_rollup, measure_memory, process_tree
+from process_memory import (MemoryUnavailable, ProcessEntry32W, ProcessMemoryCountersEx, RUsageInfoV4,
+                            footprint_from_smaps_rollup, measure_memory, process_tree)
 
 ROLLUP = """\
 00400000-7ffd1000 ---p 00000000 00:00 0                                  [rollup]
@@ -41,6 +42,15 @@ class FootprintTest(unittest.TestCase):
         self.assertEqual(RUsageInfoV4.ri_phys_footprint.offset, 72)
         self.assertEqual(RUsageInfoV4.ri_lifetime_max_phys_footprint.offset, 240)
 
+    @unittest.skipUnless(ctypes.sizeof(ctypes.c_void_p) == 8, "the layout is that of 64-bit Windows")
+    def test_layout_of_the_windows_structs(self):
+        self.assertEqual(ctypes.sizeof(ProcessEntry32W), 568)
+        self.assertEqual(ProcessEntry32W.th32ParentProcessID.offset, 32)
+        self.assertEqual(ProcessEntry32W.szExeFile.offset, 44)
+        self.assertEqual(ctypes.sizeof(ProcessMemoryCountersEx), 80)
+        self.assertEqual(ProcessMemoryCountersEx.PeakPagefileUsage.offset, 64)
+        self.assertEqual(ProcessMemoryCountersEx.PrivateUsage.offset, 72)
+
 
 class ProcessTreeTest(unittest.TestCase):
     def test_descendants_only(self):
@@ -73,7 +83,7 @@ class MeasureMemoryTest(unittest.TestCase):
         with self.assertRaises(MemoryUnavailable):
             measure_memory(10, FakeProcesses({}))
 
-    @unittest.skipUnless(sys.platform in ("darwin", "linux"), "needs a footprint reader")
+    @unittest.skipUnless(sys.platform in ("darwin", "linux", "win32"), "needs a footprint reader")
     def test_real_process(self):
         size = 64 * 1024 * 1024
         script = f"b = b'x' * {size}; print('ready', flush=True); input(); del b; print('freed', flush=True); input()"
@@ -87,7 +97,7 @@ class MeasureMemoryTest(unittest.TestCase):
             child.communicate(b"\n")
         self.assertTrue(size <= sum(used["end_memory"].values()) < 2 * size)
         self.assertLess(sum(freed["end_memory"].values()), size)
-        if sys.platform == "darwin":
+        if sys.platform in ("darwin", "win32"):
             self.assertTrue(size <= sum(freed["peak_memory"].values()) < 2 * size)
 
 

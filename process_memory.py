@@ -2,7 +2,9 @@
 
 On Linux the footprint of a process is its resident set less the pages it has freed with MADV_FREE, which stay resident
 until the kernel needs them. On macOS it is phys_footprint, the number that Activity Monitor shows and that the system's
-memory limits apply to. macOS also keeps track of its peak; Linux has no such number.
+memory limits apply to. On Windows it is the private bytes of the process: the memory it has committed that no other
+process can share, whether or not it is resident. macOS and Windows also keep track of its peak; Linux has no such
+number.
 
 On Linux, reading it makes the kernel walk the page tables of every process, which takes over ten milliseconds and holds
 up page mapping in the browser meanwhile. So don't measure a browser that is running anything timed.
@@ -102,10 +104,88 @@ class MacProcesses:
         return {"end_memory": info.ri_phys_footprint, "peak_memory": info.ri_lifetime_max_phys_footprint}
 
 
+class ProcessEntry32W(ctypes.Structure):
+    """PROCESSENTRY32W from <tlhelp32.h>."""
+    _fields_ = [("dwSize", ctypes.c_uint32), ("cntUsage", ctypes.c_uint32), ("th32ProcessID", ctypes.c_uint32),
+                ("th32DefaultHeapID", ctypes.c_size_t), ("th32ModuleID", ctypes.c_uint32),
+                ("cntThreads", ctypes.c_uint32), ("th32ParentProcessID", ctypes.c_uint32),
+                ("pcPriClassBase", ctypes.c_int32), ("dwFlags", ctypes.c_uint32), ("szExeFile", ctypes.c_uint16 * 260)]
+
+
+class ProcessMemoryCountersEx(ctypes.Structure):
+    """PROCESS_MEMORY_COUNTERS_EX from <psapi.h>."""
+    _fields_ = [("cb", ctypes.c_uint32), ("PageFaultCount", ctypes.c_uint32)] + [(name, ctypes.c_size_t) for name in (
+        "PeakWorkingSetSize", "WorkingSetSize", "QuotaPeakPagedPoolUsage", "QuotaPagedPoolUsage",
+        "QuotaPeakNonPagedPoolUsage", "QuotaNonPagedPoolUsage", "PagefileUsage", "PeakPagefileUsage", "PrivateUsage")]
+
+
+class WindowsProcesses:
+    TH32CS_SNAPPROCESS = 0x2
+    PROCESS_QUERY_LIMITED_INFORMATION = 0x1000
+    ERROR_NO_MORE_FILES = 18
+    ERROR_INVALID_PARAMETER = 87
+    INVALID_HANDLE_VALUE = ctypes.c_void_p(-1).value
+
+    def __init__(self):
+        self.kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+        self.kernel32.CreateToolhelp32Snapshot.restype = ctypes.c_void_p
+        self.kernel32.CreateToolhelp32Snapshot.argtypes = [ctypes.c_uint32, ctypes.c_uint32]
+        self.kernel32.Process32FirstW.argtypes = [ctypes.c_void_p, ctypes.c_void_p]
+        self.kernel32.Process32NextW.argtypes = [ctypes.c_void_p, ctypes.c_void_p]
+        self.kernel32.OpenProcess.restype = ctypes.c_void_p
+        self.kernel32.OpenProcess.argtypes = [ctypes.c_uint32, ctypes.c_int, ctypes.c_uint32]
+        self.kernel32.K32GetProcessMemoryInfo.argtypes = [ctypes.c_void_p, ctypes.c_void_p, ctypes.c_uint32]
+        self.kernel32.CloseHandle.argtypes = [ctypes.c_void_p]
+
+    def list(self):
+        """{pid: (parent pid, name)} for every process on the machine."""
+        snapshot = self.kernel32.CreateToolhelp32Snapshot(self.TH32CS_SNAPPROCESS, 0)
+        if snapshot == self.INVALID_HANDLE_VALUE:
+            raise ctypes.WinError(ctypes.get_last_error())
+        try:
+            processes = {}
+            entry = ProcessEntry32W(dwSize=ctypes.sizeof(ProcessEntry32W))
+            more = self.kernel32.Process32FirstW(snapshot, ctypes.byref(entry))
+            while more:
+                name = bytes(entry.szExeFile).decode("utf-16-le", errors="replace").partition("\0")[0]
+                processes[entry.th32ProcessID] = (entry.th32ParentProcessID, name)
+                more = self.kernel32.Process32NextW(snapshot, ctypes.byref(entry))
+            error = ctypes.get_last_error()
+            if error != self.ERROR_NO_MORE_FILES:
+                raise ctypes.WinError(error)
+            return processes
+        finally:
+            self.kernel32.CloseHandle(snapshot)
+
+    def memory(self, pid):
+        """{metric: bytes}, or None for a process that has exited."""
+        process = self.kernel32.OpenProcess(self.PROCESS_QUERY_LIMITED_INFORMATION, False, pid)
+        if not process:
+            error = ctypes.get_last_error()
+            if error == self.ERROR_INVALID_PARAMETER:
+                return None
+            raise ctypes.WinError(error)
+        try:
+            counters = ProcessMemoryCountersEx(cb=ctypes.sizeof(ProcessMemoryCountersEx))
+            if not self.kernel32.K32GetProcessMemoryInfo(process, ctypes.byref(counters), counters.cb):
+                raise ctypes.WinError(ctypes.get_last_error())
+            return {"end_memory": counters.PrivateUsage, "peak_memory": counters.PeakPagefileUsage}
+        finally:
+            self.kernel32.CloseHandle(process)
+
+
+def processes_of_this_platform():
+    if sys.platform == "darwin":
+        return MacProcesses()
+    if sys.platform == "win32":
+        return WindowsProcesses()
+    return LinuxProcesses()
+
+
 def measure_memory(root_pid, processes=None):
     """{metric: {process name: bytes}} for a process and all its descendants. Processes of the same name are added up:
     how many of a helper there are varies from run to run."""
-    processes = processes or (MacProcesses() if sys.platform == "darwin" else LinuxProcesses())
+    processes = processes or processes_of_this_platform()
     totals = {}
     try:
         listed = processes.list()
