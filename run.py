@@ -21,7 +21,7 @@ from process_memory import MemoryUnavailable, measure_memory
 # How long the browser gets to launch, load the page, and start running the first test.
 STARTUP_TIMEOUT_SECONDS = 10
 
-# How long the browser gets to exit after being sent SIGINT at the end of a benchmark.
+# How long the browser gets to exit after being asked to quit at the end of a benchmark.
 SHUTDOWN_GRACE_PERIOD_SECONDS = 10
 
 test_results = {}
@@ -144,7 +144,7 @@ class BenchmarkHTTPRequestHandler(SimpleHTTPRequestHandler):
             self.server.phase = "finished"
             def run_callback():
                 if self.server.running_ladybird_process:
-                    self.server.running_ladybird_process.send_signal(signal.SIGINT)
+                    ask_browser_to_quit(self.server.running_ladybird_process)
 
             self.send_response(200)
             self.end_headers()
@@ -194,6 +194,26 @@ def profile_directory_for(browser):
     return tempfile.TemporaryDirectory(prefix="ladybird-benchmark-profile-")
 
 
+def launch_options_for(browser):
+    """What subprocess.Popen needs for the browser to be able to hear ask_browser_to_quit()."""
+    if sys.platform != "win32":
+        return {}
+    # Windows only delivers Ctrl+Break to a process group of its own, and Ladybird only hears it in the console of its
+    # parent, which it attaches to when asked.
+    options = {"creationflags": subprocess.CREATE_NEW_PROCESS_GROUP}
+    if browser == "ladybird":
+        options["env"] = dict(os.environ, LADYBIRD_ATTACH_CONSOLE="1")
+    return options
+
+
+def ask_browser_to_quit(process):
+    # Windows has no signal to send; Ctrl+Break is what a console process is stopped with there.
+    try:
+        process.send_signal(signal.CTRL_BREAK_EVENT if sys.platform == "win32" else signal.SIGINT)
+    except OSError as error:
+        print(f"Warning: Can't ask the browser to quit: {error}", file=sys.stderr)
+
+
 def run_benchmark(benchmark_path, runner_url, benchmark_params, ladybird_arguments, timeout, verbose=False, browser="ladybird"):
     current_dir = os.getcwd()
     os.chdir(benchmark_path)
@@ -210,13 +230,10 @@ def run_benchmark(benchmark_path, runner_url, benchmark_params, ladybird_argumen
         ladybird_cmd = ladybird_arguments + ["--profile-path", profile.name, url]
 
     try:
-        if verbose:
-            process = subprocess.Popen(ladybird_cmd)
-        else:
-            process = subprocess.Popen(
-                ladybird_cmd,
-                stdout=subprocess.DEVNULL
-            )
+        launch_options = launch_options_for(browser)
+        if not verbose:
+            launch_options["stdout"] = subprocess.DEVNULL
+        process = subprocess.Popen(ladybird_cmd, **launch_options)
         server.running_ladybird_process = process
 
         while True:
