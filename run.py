@@ -139,6 +139,8 @@ class BenchmarkHTTPRequestHandler(SimpleHTTPRequestHandler):
             except MemoryUnavailable as error:
                 print(f"Error: Can't measure the browser's memory: {error}", file=sys.stderr)
                 self.server.memory_unavailable = True
+            # Measuring the memory is not part of the time the browser gets to exit.
+            self.server.last_progress_time = time.monotonic()
             self.server.phase = "finished"
             def run_callback():
                 if self.server.running_ladybird_process:
@@ -225,16 +227,17 @@ def run_benchmark(benchmark_path, runner_url, benchmark_params, ladybird_argumen
                     return False
                 return not server.memory_unavailable
             except subprocess.TimeoutExpired:
+                phase = server.phase
                 stalled_time = time.monotonic() - server.last_progress_time
-                if server.phase == "startup":
+                if phase == "startup":
                     if stalled_time > STARTUP_TIMEOUT_SECONDS:
                         print(f"Error: Benchmark did not start running tests within {STARTUP_TIMEOUT_SECONDS} seconds.", file=sys.stderr)
                         break
-                elif server.phase == "running":
+                elif phase == "running":
                     if timeout and stalled_time > timeout:
                         print(f"Error: Test '{server.current_test}' did not complete within {timeout:g} seconds.", file=sys.stderr)
                         break
-                elif server.phase == "finished":
+                elif phase == "finished":
                     if stalled_time > SHUTDOWN_GRACE_PERIOD_SECONDS:
                         process.kill()
                         process.wait()
