@@ -268,6 +268,7 @@ def run_benchmark(benchmark_path, runner_url, benchmark_params, ladybird_argumen
     except KeyboardInterrupt:
         print("\nInterrupted by user.")
         process.kill()
+        process.wait()
         sys.exit(1)
     finally:
         server.shutdown()
