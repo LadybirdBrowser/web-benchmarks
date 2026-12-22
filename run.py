@@ -279,6 +279,9 @@ def run_benchmark(benchmark_path, runner_url, benchmark_params, ladybird_argumen
 
 
 def main():
+    # The results tables contain characters that the code page of output redirected on Windows cannot encode.
+    sys.stdout.reconfigure(encoding="utf-8")
+
     # A benchmark with "default": False runs only when --benchmarks names it.
     available_benchmarks = {
         "JetStream3": { "runner_url": "index.html", "timeout": 300, "default": False },
