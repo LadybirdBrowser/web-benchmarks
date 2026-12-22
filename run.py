@@ -93,6 +93,14 @@ def format_megabytes(summary):
 
 
 class BenchmarkHTTPRequestHandler(SimpleHTTPRequestHandler):
+    # On Windows, Python takes types from the registry, which can have a wrong one for scripts. Browsers only run a
+    # module that is served as JavaScript.
+    extensions_map = {
+        **SimpleHTTPRequestHandler.extensions_map,
+        ".js": "text/javascript",
+        ".mjs": "text/javascript",
+    }
+
     def do_POST(self):
         self.server.last_progress_time = time.monotonic()
         if self.path == "/TestStarting":
