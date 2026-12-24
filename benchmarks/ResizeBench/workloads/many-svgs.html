@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="lib/harness.js"></script>
+<script src="lib/content.js"></script>
+<title>Page full of SVGs</title>
+<!-- 600 separate SVG elements between text and in grids: icons drawn inline, icons by reference, sparklines that
+     stretch, pictures and backgrounds from SVG files, gradients, masks and percentage geometry. -->
+<style>
+    * { box-sizing: border-box; } body { margin: 0; padding: 16px; font: 15px/1.5 system-ui, sans-serif; color: #223; } .icon { width: 1.2em; height: 1.2em; vertical-align: -.2em; fill: none; stroke: currentColor; stroke-width: 2; } .set { display: grid; grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); gap: 8px; } .set div { text-align: center; padding: 8px; border: 1px solid #ddd; border-radius: 8px; font-size: 12px; overflow: hidden; } .set svg { width: 45%; height: auto; }
+    .stats { display: flex; flex-wrap: wrap; gap: 12px; margin: 16px 0; } .stat { flex: 1 1 220px; border: 1px solid #ddd; padding: 10px; } .stat svg { display: block; width: 100%; height: 48px; } .files { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 8px; } .files img { width: 100%; height: auto; } .pattern { height: 12vw; background-size: 6% auto; } .bars { width: 100%; height: 60px; }
+</style>
+</head>
+<body>
+<script>
+    const point = () => `${C.int(2, 22)} ${C.int(2, 22)}`;
+    const shape = () => C.pick([() => `<path d="M${point()}L${point()}L${point()}"/>`, () => `<circle cx="${C.int(6, 18)}" cy="${C.int(6, 18)}" r="${C.int(2, 6)}"/>`, () => `<rect x="${C.int(2, 8)}" y="${C.int(2, 8)}" width="${C.int(5, 13)}" height="${C.int(5, 13)}" rx="2"/>`, () => `<path d="M${point()}C${point()} ${point()} ${point()}"/>`])();
+    const icon = (attributes = 'class="icon"') => `<svg ${attributes} viewBox="0 0 24 24">${C.times(C.int(2, 5), shape)}</svg>`;
+    const file = (i) => "data:image/svg+xml," + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 80"><rect width="120" height="80" fill="hsl(${i * 23 % 360} 60% 85%)"/>${C.times(12, () => `<circle cx="${C.int(0, 120)}" cy="${C.int(0, 80)}" r="${C.int(3, 18)}" fill="hsl(${C.int(0, 360)} 60% 60% / .6)"/>`)}</svg>`);
+    const spark = (i) => `<svg viewBox="0 0 100 30" preserveAspectRatio="none"><defs><linearGradient id="g${i}" x2="0" y2="1"><stop stop-color="#48c"/><stop offset="1" stop-color="#48c0"/></linearGradient><mask id="m${i}"><rect width="100" height="30" fill="url(#g${i})"/></mask></defs>${(() => { const line = Array.from({ length: 26 }, (_, k) => `${k * 4} ${C.int(3, 27)}`).join("L"); return `<path d="M${line}L100 30L0 30Z" fill="#48c" mask="url(#m${i})"/><path d="M${line}" fill="none" stroke="#48c" vector-effect="non-scaling-stroke"/>`; })()}</svg>`;
+    C.mount(`<svg width="0" height="0" style="position:absolute">${C.times(30, (i) => `<symbol id="i${i}" viewBox="0 0 24 24">${C.times(3, shape)}</symbol>`)}</svg><h1>${icon()} ${C.title(4)}</h1>
+        ${C.times(3, (s) => `<div class="set">${C.times(60, () => `<div>${icon('fill="none" stroke="#357" stroke-width="1.5"')}<br>${C.word()}</div>`)}${C.times(40, () => `<div><svg stroke="#735" fill="none"><use href="#i${C.int(0, 29)}"/></svg><br>${C.word()}</div>`)}</div>
+        <p>${Array.from({ length: 40 }, () => `${C.words(C.int(2, 9))} ${icon()}`).join(" ")}</p>
+        <div class="stats">${C.times(24, (i) => `<div class="stat"><b>${C.number(10, 9999)}</b> ${icon()} ${C.words(3)}${spark(s * 24 + i)}</div>`)}</div>
+        <svg class="bars">${C.times(40, (i) => { const height = C.int(10, 100); return `<rect x="${i * 2.5}%" y="${100 - height}%" width="2%" height="${height}%" fill="#7a9"/>`; })}</svg>
+        <div class="files">${C.times(24, (i) => `<img src="${file(s * 24 + i)}" alt="">`)}</div><div class="pattern" style='background-image:url("${file(s)}")'></div>`)}`);
+</script>
+</body>
+</html>

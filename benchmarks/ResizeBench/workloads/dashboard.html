@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="lib/harness.js"></script>
+<script src="lib/content.js"></script>
+<title>Dashboard with charts</title>
+<!-- Thirty panels in a grid. A ResizeObserver redraws each chart in the new size of its panel: canvases with their
+     backing store, and SVG charts with axes and labels. -->
+<style>
+    * { box-sizing: border-box; }
+    body { margin: 0; background: #111217; color: #ccccdc; font: 13px/1.4 Inter, system-ui, sans-serif; }
+    header { display: flex; flex-wrap: wrap; gap: 8px; padding: 12px; } header select, header button { background: #22252b; color: inherit; border: 1px solid #444; }
+    .panels { display: grid; grid-template-columns: repeat(24, 1fr); grid-auto-rows: 38px; gap: 8px; padding: 0 8px; }
+    .panel { display: flex; flex-direction: column; min-width: 0; min-height: 0; background: #181b1f; border: 1px solid #2c3235; border-radius: 2px; }
+    .panel h2 { flex: none; margin: 0; padding: 6px 8px; font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .plot { flex: 1; min-height: 0; position: relative; overflow: hidden; } .plot > * { position: absolute; }
+    .stat { display: grid; place-content: center; height: 100%; width: 100%; font-size: clamp(20px, 3vw, 48px); }
+    .legend { flex: none; display: flex; flex-wrap: wrap; gap: 0 12px; padding: 4px 8px; max-height: 44px; overflow: hidden; }
+    .log { overflow: auto; inset: 0; font: 11px monospace; } .log div { white-space: pre-wrap; overflow-wrap: anywhere; border-bottom: 1px solid #222; }
+    text { fill: #888; font-size: 10px; }
+    @media (max-width: 1000px) { .panel { grid-column: span 12 !important; } }
+    @media (max-width: 640px) { .panel { grid-column: span 24 !important; } }
+</style>
+</head>
+<body>
+<script>
+    const kinds = ["stat", "stat", "stat", "stat", "canvas", "svg", "canvas", "log", "svg", "canvas"];
+    C.mount(`<header>${C.times(6, () => `<select><option>${C.words(2)}</option></select>`)}<button>Refresh</button></header><div class="panels">${C.times(30, (i) => {
+        const kind = kinds[i % kinds.length];
+        return `<section class="panel" style="grid-column:span ${kind === "stat" ? 6 : i % 3 ? 12 : 8};grid-row:span ${kind === "stat" ? 3 : 7}"><h2>${C.title(4)}</h2><div class="plot" data-kind="${kind}">${kind === "stat" ? `<div class="stat">${C.number(100, 99999)}</div>` : kind === "log" ? `<div class="log">${C.times(80, () => `<div>${C.date()} ${C.sentence()}</div>`)}</div>` : ""}</div>
+            ${kind === "canvas" || kind === "svg" ? `<div class="legend">${C.times(5, () => `<span>${C.words(2)}</span>`)}</div>` : ""}</section>`;
+    })}</div>`);
+    const colors = ["#73bf69", "#f2cc0c", "#5794f2", "#ff780a", "#b877d9"];
+    const walk = () => { let value = C.random(); return Array.from({ length: 300 }, () => value = Math.max(0, Math.min(1, value + (C.random() - .5) * .12))); };
+    const charts = new Map();
+    for (const plot of document.querySelectorAll('[data-kind="canvas"], [data-kind="svg"]'))
+        charts.set(plot, colors.map(walk));
+    function draw(plot, width, height) {
+        const series = charts.get(plot);
+        const inner = [40, 6, Math.max(10, width - 48), Math.max(10, height - 26)];
+        const x = (i) => inner[0] + i / 299 * inner[2];
+        const y = (value) => inner[1] + (1 - value) * inner[3];
+        const ticks = Math.max(2, Math.floor(width / 70));
+        if (plot.dataset.kind === "canvas") {
+            const canvas = plot.firstElementChild || plot.appendChild(document.createElement("canvas"));
+            canvas.width = Math.round(width * devicePixelRatio);
+            canvas.height = Math.round(height * devicePixelRatio);
+            canvas.style.cssText = `width:${width}px;height:${height}px`;
+            const context = canvas.getContext("2d");
+            context.scale(devicePixelRatio, devicePixelRatio);
+            context.font = "10px sans-serif";
+            context.fillStyle = "#888";
+            for (let i = 0; i <= ticks; i++)
+                context.fillText(`${i}:00`, x(i / ticks * 299) - 10, height - 6);
+            series.forEach((values, s) => {
+                context.beginPath();
+                values.forEach((value, i) => context.lineTo(x(i), y(value)));
+                context.strokeStyle = colors[s];
+                context.stroke();
+            });
+            return;
+        }
+        plot.innerHTML = `<svg width="${width}" height="${height}">${Array.from({ length: ticks + 1 }, (_, i) => `<g transform="translate(${x(i / ticks * 299)} 0)"><line y1="${inner[1]}" y2="${inner[1] + inner[3]}" stroke="#333"/><text y="${height - 6}" text-anchor="middle">${i}:00</text></g>`).join("")}
+            ${series.map((values, s) => `<path fill="none" stroke="${colors[s]}" d="M${values.map((value, i) => `${x(i).toFixed(1)} ${y(value).toFixed(1)}`).join("L")}"/>`).join("")}
+            ${series[0].filter((_, i) => i % 6 === 0).map((value, i) => `<circle cx="${x(i * 6).toFixed(1)}" cy="${y(value).toFixed(1)}" r="2" fill="#fff"/>`).join("")}</svg>`;
+    }
+    const observer = new ResizeObserver((entries) => {
+        for (const entry of entries)
+            draw(entry.target, entry.contentRect.width, entry.contentRect.height);
+    });
+    charts.forEach((_, plot) => observer.observe(plot));
+</script>
+</body>
+</html>

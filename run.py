@@ -286,6 +286,26 @@ def run_benchmark(benchmark_path, runner_url, benchmark_params, ladybird_argumen
         os.chdir(current_dir)
 
 
+def run_resize_bench(benchmark_path, args):
+    """ResizeBench resizes the browser's window, which a page cannot do, so it drives the browser itself."""
+    if args.browser != "ladybird":
+        print("Error: Run ResizeBench in other browsers with benchmarks/ResizeBench/resizebench.py.", file=sys.stderr)
+        return False
+    sys.path.insert(0, str(benchmark_path))
+    import resizebench
+
+    def add_memory(pid):
+        for metric, processes in measure_memory(pid).items():
+            benchmark_memory.setdefault("ResizeBench", {}).setdefault(metric, []).append(processes)
+
+    try:
+        return resizebench.run_for_runner(args.executable, args.iterations or 1, args.show_window, args.browser_argument,
+                                          lambda results: append_table_data("ResizeBench", results), add_memory)
+    except (resizebench.BrowserError, MemoryUnavailable) as error:
+        print(f"Error: {error}", file=sys.stderr)
+        return False
+
+
 def main():
     # The results tables contain characters that the code page of output redirected on Windows cannot encode.
     sys.stdout.reconfigure(encoding="utf-8")
@@ -295,6 +315,7 @@ def main():
         "JetStream3": { "runner_url": "index.html", "timeout": 300, "default": False },
         "MicroWeb": { "runner_url": "index.html", "timeout": 30, "split_by_directory": True },
         "ReflowBench": { "runner_url": "index.html", "timeout": 30 },
+        "ResizeBench": { "runner": run_resize_bench },
         "Speedometer2": { "runner_url": "index.html" },
         "Speedometer3": { "runner_url": "index.html" },
         "StyleBench": { "runner_url": "index.html" },
@@ -356,6 +377,10 @@ def main():
     failed_benchmarks = []
     for benchmark in benchmarks:
         if args.benchmarks != "all" and benchmark not in args.benchmarks.split(","):
+            continue
+        if runner := available_benchmarks[benchmark].get("runner"):
+            if not runner(benchmarks_dir / benchmark, args):
+                failed_benchmarks.append(benchmark)
             continue
         runner_url = available_benchmarks[benchmark]["runner_url"]
         timeout = args.timeout if args.timeout is not None else available_benchmarks[benchmark].get("timeout", 10)

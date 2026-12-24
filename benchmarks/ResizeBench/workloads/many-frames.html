@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="lib/harness.js"></script>
+<script src="lib/content.js"></script>
+<title>Wall of frames</title>
+<!-- 48 small documents in a grid, as on a page of live previews or adverts: a third with a grid of their own, a third
+     with a flex layout and a third with an SVG, and a few that hold two more frames. -->
+<style>
+    * { box-sizing: border-box; } body { margin: 0; padding: 12px; font: 14px/1.4 system-ui, sans-serif; } .wall { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 10px; } figure { margin: 0; border: 1px solid #ccc; border-radius: 6px; overflow: hidden; } iframe { display: block; width: 100%; height: 180px; border: 0; } figcaption { padding: 6px; }
+    @media (max-width: 700px) { iframe { height: 140px; } }
+</style>
+</head>
+<body>
+<script>
+    const style = `<!DOCTYPE html><style>*{box-sizing:border-box}body{margin:0;padding:8px;font:12px/1.4 sans-serif}.g{display:grid;grid-template-columns:repeat(auto-fit,minmax(70px,1fr));gap:4px}.f{display:flex;flex-wrap:wrap;gap:4px}.f *{flex:1 1 60px;background:#eef}svg{width:100%;height:auto}iframe{width:48%;height:70px;border:1px solid #ddd}@media(max-width:230px){.o{display:none}}</style>`;
+    const kinds = [
+        () => `<b>${C.title(2)}</b><div class=g>${C.times(8, () => `<div>${C.words(3)}</div>`)}</div>`,
+        () => `<p>${C.paragraph(2)}</p><div class=f>${C.times(9, () => `<span>${C.word()}</span>`)}</div><p class=o>${C.sentence()}</p>`,
+        () => `<svg viewBox="0 0 200 100">${C.times(14, (i) => { const height = C.int(10, 90); return `<rect x="${i * 14}" y="${100 - height}" width="10" height="${height}" fill="#48c"/>`; })}</svg><p>${C.words(8)}</p>`,
+    ];
+    C.mount(`<h1>${C.title(4)}</h1><div class="wall">${C.times(48, () => `<figure><iframe></iframe><figcaption>${C.title(3)}</figcaption></figure>`)}</div>`);
+    document.querySelectorAll("iframe").forEach((frame, i) => {
+        const nested = i % 12 === 0 ? C.times(2, () => `<iframe srcdoc="<body style='margin:0;font:10px sans-serif'>${C.words(12)}"></iframe>`) : "";
+        frame.srcdoc = style + kinds[i % 3]() + nested;
+    });
+</script>
+</body>
+</html>

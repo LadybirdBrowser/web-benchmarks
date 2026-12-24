@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="lib/harness.js"></script>
+<script src="lib/content.js"></script>
+<title>Product page with old scripts</title>
+<!-- What widgets of many teams do together on a large shop: every resize event, timer and animation frame reads
+     offsets, rects and computed styles between writes, so that one new size takes many forced layouts. -->
+<style>
+    * { box-sizing: border-box; }
+    body { margin: 0; font: 14px/20px Arial, sans-serif; color: #0f1111; }
+    #nav { background: #131921; color: #fff; padding: 8px; display: flex; gap: 12px; } #nav .search { flex: 1; min-width: 0; }
+    #main { display: table; width: 100%; padding: 14px 18px; position: relative; }
+    #left { float: left; width: 40%; } #buy { float: right; width: 245px; border: 1px solid #d5d9d9; border-radius: 8px; padding: 14px 18px; }
+    #center { margin-left: 41.5%; margin-right: 260px; }
+    #hero { width: 100%; height: 420px; position: relative; } #hero img { position: absolute; max-width: 100%; max-height: 100%; }
+    .carousel { position: relative; overflow: hidden; margin: 16px 18px; border-top: 1px solid #ddd; } .carousel ol { list-style: none; margin: 0; padding: 0; white-space: nowrap; }
+    .carousel li { display: inline-block; vertical-align: top; width: 160px; white-space: normal; padding: 0 8px; } .carousel img { width: 144px; height: 144px; object-fit: contain; }
+    .carousel .pages { float: right; }
+    .review { max-width: 700px; } .expander { overflow: hidden; max-height: 80px; position: relative; } .expander.short .more { display: none; }
+    .more { position: absolute; bottom: 0; left: 0; right: 0; background: #fffc; }
+    #compare { width: calc(100% - 36px); margin: 18px; border-collapse: collapse; } #compare td { border: 1px solid #ddd; padding: 8px; }
+    @media (max-width: 1000px) { #left { width: 48%; } #center { margin-left: 50%; margin-right: 0; } #buy { float: none; clear: both; width: auto; } }
+</style>
+</head>
+<body>
+<script>
+    C.mount(`<div id="nav"><b>shop</b><input class="search"><span>Account</span><span>Orders</span></div>
+        <div id="main"><div id="left"><div id="hero"><img src="${C.image(6)}" alt=""></div></div><div id="buy"><b>$${C.int(10, 90)}.99</b><p>${C.paragraph(2)}</p><button>Add</button></div>
+        <div id="center"><h1 style="font-size:24px;line-height:32px" id="title">${C.title(14)}</h1><table>${C.times(8, () => `<tr><td><b>${C.title(2)}</b></td><td>${C.words(5)}</td></tr>`)}</table><ul>${C.times(7, () => `<li>${C.paragraph(2)}</li>`)}</ul></div></div>
+        ${C.times(8, (k) => `<div class="carousel"><span class="pages"></span><h2>${C.title(5)}</h2><ol>${C.times(24, (i) => `<li><img src="${C.image(i + k)}" alt=""><div class="name">${C.title(8)}</div><b>$${C.int(5, 99)}</b></li>`)}</ol></div>`)}
+        <table id="compare">${C.times(14, () => `<tr>${C.times(6, () => `<td>${C.words(C.int(2, 9))}</td>`)}</tr>`)}</table>
+        <div style="padding:18px">${C.times(40, () => `<div class="review"><b>${C.title(5)}</b><div class="expander"><div class="body">${C.paragraph(C.int(1, 7))}</div><a class="more">Read more</a></div></div>`)}</div>`);
+    const all = (selector) => Array.from(document.querySelectorAll(selector));
+    const isShown = (element) => getComputedStyle(element).display !== "none" && getComputedStyle(element).visibility !== "hidden" && element.offsetWidth > 0;
+    const inView = (element) => { const rect = element.getBoundingClientRect(); return rect.bottom > -200 && rect.top < innerHeight + 200; };
+
+    const widgets = [
+        () => { // Fits the picture into the column.
+            const hero = document.querySelector("#hero");
+            const image = hero.firstElementChild;
+            hero.style.height = `${Math.min(500, Math.round(hero.offsetWidth * .9))}px`;
+            image.style.left = `${Math.round((hero.clientWidth - image.offsetWidth) / 2)}px`;
+        },
+        ...all(".carousel").map((carousel) => () => { // Shows whole items only.
+            const items = carousel.querySelectorAll("li");
+            const count = Math.max(1, Math.floor(carousel.clientWidth / 160));
+            const width = carousel.clientWidth / count;
+            for (const item of items)
+                item.style.width = `${width}px`;
+            carousel.querySelector(".pages").textContent = `Page 1 of ${Math.ceil(items.length / count)}`;
+            let tallest = 0;
+            for (let i = 0; i < count && i < items.length; i++)
+                tallest = Math.max(tallest, items[i].offsetHeight);
+            carousel.querySelector("ol").style.height = `${tallest}px`;
+        }),
+        () => { // Hides "read more" where nothing is cut off.
+            for (const expander of all(".expander")) {
+                if (isShown(expander))
+                    expander.classList.toggle("short", expander.firstElementChild.offsetHeight <= 80);
+            }
+        },
+        () => { // Fits the title into four lines.
+            const title = document.querySelector("#title");
+            for (let size = 24; size > 14; size -= 2) {
+                title.style.fontSize = `${size}px`;
+                title.style.lineHeight = `${size + 8}px`;
+                if (title.offsetHeight <= 4 * parseFloat(getComputedStyle(title).lineHeight))
+                    break;
+            }
+        },
+    ];
+    const lazy = () => all(".carousel img, .review").filter((element) => isShown(element) && inView(element)).length;
+    let isScheduled = false;
+    addEventListener("resize", () => {
+        for (const widget of widgets)
+            widget();
+        if (isScheduled)
+            return;
+        isScheduled = true;
+        requestAnimationFrame(() => {
+            isScheduled = false;
+            document.body.dataset.visible = lazy();
+        });
+    });
+    widgets.forEach((widget) => widget());
+</script>
+</body>
+</html>

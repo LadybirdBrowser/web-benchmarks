@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="lib/harness.js"></script>
+<script src="lib/content.js"></script>
+<title>Photo wall</title>
+<!-- Three ways to pack pictures: script that sets every position of a masonry in a ResizeObserver, script that makes
+     justified rows, and columns with aspect ratios that need no script. -->
+<style>
+    * { box-sizing: border-box; } body { margin: 0; font: 14px/1.4 system-ui, sans-serif; } section { padding: 12px; }
+    img { display: block; width: 100%; height: 100%; object-fit: cover; } #masonry { position: relative; } #masonry figure { position: absolute; margin: 0; } #masonry figcaption { padding: 6px; }
+    #rows { display: flex; flex-wrap: wrap; gap: 6px; } #rows div { flex: none; border-radius: 4px; overflow: hidden; } #columns { columns: 5 220px; column-gap: 10px; } #columns div { break-inside: avoid; margin-bottom: 10px; border-radius: 12px; overflow: hidden; }
+</style>
+</head>
+<body>
+<script>
+    const ratios = [3 / 2, 1, 2 / 3, 12 / 5, 16 / 9, 4 / 3, 3 / 4, 3 / 2];
+    C.mount(`<section><div id="masonry">${C.times(140, (i) => `<figure data-ratio="${ratios[i % 8]}"><img src="${C.image(i)}" alt=""><figcaption>${C.words(C.int(2, 16))}</figcaption></figure>`)}</div></section>
+        <section><div id="rows">${C.times(120, (i) => `<div data-ratio="${ratios[(i * 5) % 8]}"><img src="${C.image(i * 5)}" alt=""></div>`)}</div></section>
+        <section><div id="columns">${C.times(120, (i) => `<div style="aspect-ratio:${ratios[(i * 3) % 8]}"><img src="${C.image(i * 3)}" alt=""></div>`)}</div></section>`);
+    const masonry = document.querySelector("#masonry"), rows = document.querySelector("#rows");
+    function layoutMasonry(width) {
+        const count = Math.max(2, Math.floor(width / 220)), columnWidth = (width - (count - 1) * 12) / count, heights = new Array(count).fill(0);
+        const figures = Array.from(masonry.children);
+        for (const figure of figures) {
+            figure.style.width = `${columnWidth}px`;
+            figure.firstElementChild.style.height = `${columnWidth / figure.dataset.ratio}px`;
+        }
+        const measured = figures.map((figure) => figure.offsetHeight);
+        figures.forEach((figure, i) => {
+            const column = heights.indexOf(Math.min(...heights));
+            figure.style.transform = `translate(${column * (columnWidth + 12)}px, ${heights[column]}px)`;
+            heights[column] += measured[i] + 12;
+        });
+        masonry.style.height = `${Math.max(...heights)}px`;
+    }
+    function layoutRows(width) {
+        let row = [], sum = 0;
+        const finish = (height) => { for (const item of row) { item.style.width = `${Math.floor(height * item.dataset.ratio * 100) / 100}px`; item.style.height = `${height}px`; } row = []; sum = 0; };
+        for (const item of rows.children) {
+            row.push(item);
+            sum += Number(item.dataset.ratio);
+            const height = (width - (row.length - 1) * 6 - 1) / sum;
+            if (height < 210)
+                finish(height);
+        }
+        finish(200);
+    }
+    const observer = new ResizeObserver((entries) => { for (const entry of entries) (entry.target === masonry ? layoutMasonry : layoutRows)(entry.contentRect.width); });
+    observer.observe(masonry);
+    observer.observe(rows);
+</script>
+</body>
+</html>

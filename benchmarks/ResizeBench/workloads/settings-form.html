@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="lib/harness.js"></script>
+<script src="lib/content.js"></script>
+<title>Settings with form controls</title>
+<!-- Every kind of form control, labels aligned across sections by subgrid, text areas that grow with their text, and
+     fieldsets, details and a dialog. -->
+<style>
+    * { box-sizing: border-box; } body { margin: 0; font: 15px/1.5 system-ui, sans-serif; } form { display: grid; grid-template-columns: [label] fit-content(30%) [control] minmax(0, 1fr) [help] minmax(0, 24ch); gap: 0 24px; max-width: 1100px; margin: 0 auto; padding: 16px; }
+    fieldset, details { display: grid; grid-column: 1 / -1; grid-template-columns: subgrid; border: 0; border-top: 1px solid #ccc; margin: 0; padding: 16px 0; } legend, summary { grid-column: 1 / -1; font-size: 1.3em; } .field { display: grid; grid-column: 1 / -1; grid-template-columns: subgrid; align-items: baseline; padding: 6px 0; } .field small { color: #666; }
+    input:not([type=checkbox], [type=radio]), select, textarea { width: 100%; font: inherit; } textarea { field-sizing: content; min-height: 3lh; } .choices { display: flex; flex-wrap: wrap; gap: 4px 16px; } dialog { inset: auto 16px 16px auto; margin: 0; width: min(90vw, 360px); position: fixed; } progress, meter { width: 100%; }
+    @media (max-width: 800px) { form { grid-template-columns: [label] minmax(0, 1fr) [control]; } .field > * { grid-column: 1; } }
+</style>
+</head>
+<body>
+<script>
+    const controls = [() => `<input value="${C.words(3)}">`, () => `<input type="number" value="${C.int(1, 99)}">`, () => `<select>${C.times(6, () => `<option>${C.words(C.int(1, 4))}</option>`)}</select>`, () => `<textarea>${C.paragraph(3)}</textarea>`, () => `<input type="range">`, () => `<input type="date" value="2025-06-01">`, () => `<input type="color" value="#336699">`, () => `<progress value=".4"></progress>`, () => `<meter value=".7"></meter>`, () => `<input type="file">`,
+        () => `<div class="choices">${C.times(6, () => `<label><input type="checkbox"> ${C.words(2)}</label>`)}</div>`, () => `<div class="choices">${C.times(4, () => `<label><input type="radio" name="r"> ${C.words(1)}</label>`)}</div>`, () => `<button type="button">${C.words(2)}</button>`];
+    const field = (i) => `<div class="field"><label>${C.title(C.int(1, 4))}</label>${controls[i % controls.length]()}<small>${C.sentence()}</small></div>`;
+    C.mount(`<form>${C.times(12, (s) => `<fieldset><legend>${C.title(2)}</legend>${C.times(13, (i) => field(i + s))}</fieldset><details ${s % 2 ? "open" : ""}><summary>${C.title(3)}</summary>${C.times(5, (i) => field(i * 3 + s))}</details>`)}</form><dialog open><b>${C.title(2)}</b><p>${C.sentence()}</p><button>Close</button></dialog>`);
+</script>
+</body>
+</html>

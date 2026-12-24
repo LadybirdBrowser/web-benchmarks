@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="lib/harness.js"></script>
+<script src="lib/content.js"></script>
+<title>Mail client</title>
+<!-- A full-window application shell: panes in nested flex boxes, a virtual list that a ResizeObserver refills, long
+     subjects cut with an ellipsis, a toolbar that moves what does not fit into a menu, and an open thread. -->
+<style>
+    * { box-sizing: border-box; }
+    html, body { height: 100%; margin: 0; overflow: hidden; font: 13px/1.4 system-ui, sans-serif; }
+    .app { display: flex; flex-direction: column; height: 100%; }
+    .toolbar { display: flex; flex: none; gap: 4px; padding: 8px; border-bottom: 1px solid #ddd; overflow: hidden; } .toolbar button { flex: none; }
+    .panes { display: flex; flex: 1; min-height: 0; }
+    .folders { flex: 0 0 200px; overflow-y: auto; border-right: 1px solid #ddd; } .folders div { display: flex; justify-content: space-between; padding: 6px 12px; }
+    .list { flex: 0 1 42%; min-width: 260px; overflow-y: auto; position: relative; border-right: 1px solid #ddd; } .spacer { height: 72000px; }
+    .row { position: absolute; left: 0; right: 0; height: 36px; display: flex; gap: 8px; align-items: center; padding: 0 12px; border-bottom: 1px solid #eee; }
+    .from { flex: 0 0 25%; min-width: 80px; } .subject { flex: 1; min-width: 0; } .from, .subject { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .subject i { color: #777; }
+    .reader { flex: 1 1 0; min-width: 0; overflow-y: auto; padding: 16px; container-type: inline-size; }
+    .message { border: 1px solid #ddd; border-radius: 8px; margin-bottom: 12px; padding: 12px; } .message header { display: grid; grid-template-columns: 40px 1fr auto; gap: 0 10px; }
+    .avatar { width: 40px; height: 40px; border-radius: 50%; background: #8ac; }
+    .attachments { display: flex; flex-wrap: wrap; gap: 8px; } .attachments div { flex: 1 1 140px; max-width: 220px; padding: 8px; border: 1px solid #ddd; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    @container (max-width: 420px) { .message header { grid-template-columns: 1fr; } .avatar { display: none; } }
+    @media (max-width: 1000px) { .folders { flex-basis: 56px; } .folders b { display: none; } }
+    @media (max-width: 700px) { .reader { display: none; } .list { flex: 1; } }
+</style>
+</head>
+<body>
+<script>
+    const mails = Array.from({ length: 2000 }, () => [C.name(), C.title(C.int(3, 8)), C.sentence()]);
+    C.mount(`<div class="app"><div class="toolbar">${C.times(26, () => `<button>${C.title(1)}</button>`)}<button class="overflow" data-unchecked>More</button></div><div class="panes">
+        <nav class="folders">${C.times(40, () => `<div><b>${C.title(2)}</b><span>${C.int(0, 99)}</span></div>`)}</nav>
+        <div class="list"><div class="spacer"></div></div>
+        <div class="reader"><h2>${C.title(6)}</h2>${C.times(14, () => `<article class="message"><header><div class="avatar"></div><div><b>${C.name()}</b><div>to ${C.name()}, ${C.name()}, ${C.name()}</div></div><time>${C.date()}</time></header>${C.times(C.int(2, 6), () => `<p>${C.paragraph(3)}</p>`)}<blockquote>${C.paragraph(3)}</blockquote><div class="attachments">${C.times(5, () => `<div>${C.words(3)}.pdf</div>`)}</div></article>`)}</div></div></div>`);
+    const list = document.querySelector(".list");
+    const rows = [];
+    function fill() {
+        const first = Math.floor(list.scrollTop / 36);
+        const count = Math.ceil(list.clientHeight / 36) + 6;
+        while (rows.length < count) {
+            const row = document.createElement("div");
+            row.className = "row";
+            row.innerHTML = `<input type="checkbox"><span class="from"></span><span class="subject"><span></span> <i></i></span><time></time>`;
+            rows.push(list.appendChild(row));
+        }
+        while (rows.length > count)
+            rows.pop().remove();
+        rows.forEach((row, i) => {
+            const [from, subject, preview] = mails[first + i];
+            row.style.top = `${(first + i) * 36}px`;
+            row.children[1].textContent = from;
+            row.children[2].firstChild.textContent = subject;
+            row.children[2].lastChild.textContent = preview;
+            row.children[3].textContent = `${(first + i) % 12}:30`;
+        });
+    }
+    const toolbar = document.querySelector(".toolbar");
+    const more = toolbar.lastElementChild;
+    function overflow() {
+        const buttons = Array.from(toolbar.children).slice(0, -1);
+        buttons.forEach((button) => button.hidden = false);
+        const limit = toolbar.clientWidth - more.offsetWidth - 12;
+        const hidden = buttons.filter((button) => button.offsetLeft + button.offsetWidth > limit);
+        hidden.forEach((button) => button.hidden = true);
+        more.textContent = `More (${hidden.length})`;
+    }
+    list.scrollTop = 7200;
+    new ResizeObserver(fill).observe(list);
+    new ResizeObserver(overflow).observe(toolbar);
+</script>
+</body>
+</html>

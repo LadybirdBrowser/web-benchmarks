@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="lib/harness.js"></script>
+<script src="lib/content.js"></script>
+<title>Social feed</title>
+<!-- Three columns around a virtual feed: posts are placed by transforms from their measured heights, a ResizeObserver
+     measures them again in each new width, and an IntersectionObserver loads pictures and counts views. -->
+<style>
+    * { box-sizing: border-box; }
+    body { margin: 0; font: 15px/1.35 -apple-system, system-ui, sans-serif; }
+    .layout { display: flex; justify-content: center; } .left { flex: 0 0 275px; } .left > div, .right > div { position: sticky; top: 0; max-height: 100vh; overflow: hidden; padding: 12px; }
+    .left a { display: flex; gap: 16px; padding: 12px; font-size: 20px; border-radius: 99px; } .left i { flex: none; width: 26px; height: 26px; background: #345; border-radius: 6px; }
+    main { flex: 1 1 600px; max-width: 600px; min-width: 0; border: 1px solid #eee; } .right { flex: 0 0 350px; } .trend { padding: 10px; background: #f7f9f9; }
+    #feed { position: relative; } .post { position: absolute; left: 0; right: 0; display: flex; gap: 10px; padding: 12px 16px; border-bottom: 1px solid #eee; }
+    .avatar { flex: none; width: 40px; height: 40px; border-radius: 50%; } .body { flex: 1; min-width: 0; }
+    .head { display: flex; gap: 4px; } .head span { flex-shrink: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: #567; } .text { overflow-wrap: anywhere; }
+    .media { display: grid; gap: 2px; border-radius: 16px; overflow: hidden; margin-top: 10px; aspect-ratio: 16 / 9; } .media[data-count="2"] { grid-template-columns: 1fr 1fr; } .media[data-count="4"] { grid-template: 1fr 1fr / 1fr 1fr; } .media div { background: #cde center / cover; min-height: 0; }
+    .actions { display: flex; justify-content: space-between; max-width: 425px; margin-top: 10px; color: #567; } .actions span { display: inline-flex; gap: 4px; align-items: center; }
+    @media (max-width: 1240px) { .left { flex-basis: 72px; } .left b { display: none; } } @media (max-width: 1010px) { .right { display: none; } } @media (max-width: 560px) { .left { display: none; } }
+</style>
+</head>
+<body>
+<script>
+    C.mount(`<div class="layout"><nav class="left"><div>${C.times(11, () => `<a><i></i><b>${C.title(1)}</b></a>`)}</div></nav><main><div id="feed"></div></main><aside class="right"><div><input style="width:100%">${C.times(16, () => `<div class="trend"><small>${C.words(3)}</small><br><b>${C.title(3)}</b></div>`)}</div></aside></div>`);
+    const posts = Array.from({ length: 400 }, (_, i) => ({ height: 200, html: `<img class="avatar" src="${C.image(i)}" alt=""><div class="body"><div class="head"><b>${C.title(2)}</b><span>@${C.word()}${C.int(1, 999)} · ${C.int(1, 23)}h</span></div>
+        <div class="text">${C.chance(.3) ? C.sentence() : C.richParagraph(C.int(1, 5)).replace(/<sup.*?<\/sup>/g, "")}</div>${C.chance(.5) ? (() => { const count = C.pick([1, 2, 4]); return `<div class="media" data-count="${count}">${C.times(count, (k) => `<div data-image="${C.image(i + k)}"></div>`)}</div>`; })() : ""}
+        <div class="actions">${C.times(5, () => `<span><svg width="18" height="18" viewBox="0 0 24 24"><path d="M12 21C5 15 2 11 2 7a5 5 0 0 1 10-1 5 5 0 0 1 10 1c0 4-3 8-10 14z" fill="none" stroke="currentColor"/></svg>${C.number(1, 9999)}</span>`)}</div></div>` }));
+    const feed = document.querySelector("#feed");
+    const mounted = new Map();
+    const seen = new IntersectionObserver((entries) => {
+        for (const entry of entries) {
+            if (entry.isIntersecting && entry.target.dataset.image)
+                entry.target.style.backgroundImage = `url(${entry.target.dataset.image})`;
+        }
+    }, { rootMargin: "200px" });
+    let isPending = false;
+    const schedule = () => { if (!isPending) { isPending = true; requestAnimationFrame(() => { isPending = false; place(); }); } };
+    const sizes = new ResizeObserver((entries) => {
+        let isChanged = false;
+        for (const entry of entries) {
+            const post = posts[entry.target.dataset.index];
+            const height = entry.borderBoxSize[0].blockSize;
+            isChanged ||= post.height !== height;
+            post.height = height;
+        }
+        if (isChanged)
+            place();
+    });
+    function place() {
+        const top = scrollY - feed.offsetTop - 900;
+        const bottom = scrollY - feed.offsetTop + innerHeight + 900;
+        let offset = 0;
+        const wanted = new Set();
+        posts.forEach((post, i) => {
+            if (offset + post.height > top && offset < bottom) {
+                wanted.add(i);
+                let element = mounted.get(i);
+                if (!element) {
+                    element = document.createElement("article");
+                    element.className = "post";
+                    element.dataset.index = i;
+                    element.innerHTML = post.html;
+                    mounted.set(i, element);
+                    feed.appendChild(element);
+                    sizes.observe(element);
+                    element.querySelectorAll("[data-image]").forEach((image) => seen.observe(image));
+                }
+                element.style.transform = `translateY(${offset}px)`;
+            }
+            offset += post.height;
+        });
+        for (const [i, element] of mounted) {
+            if (!wanted.has(i)) {
+                sizes.unobserve(element);
+                element.remove();
+                mounted.delete(i);
+            }
+        }
+        feed.style.height = `${offset}px`;
+    }
+    addEventListener("scroll", schedule, { passive: true });
+    addEventListener("resize", schedule);
+    place();
+</script>
+</body>
+</html>

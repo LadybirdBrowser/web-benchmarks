@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="lib/harness.js"></script>
+<script src="lib/content.js"></script>
+<title>Issue tracker</title>
+<!-- A dense application theme: hundreds of custom properties, 250 flex rows whose parts drop out as they get narrow,
+     sticky group headers, and an animation that never stops. -->
+<style>
+    * { box-sizing: border-box; }
+    html, body { height: 100%; margin: 0; overflow: hidden; } body { display: flex; font: 13px/1.4 Inter, system-ui, sans-serif; color: var(--fg); background: var(--bg-0); }
+    .sidebar { flex: 0 0 var(--sidebar, 244px); overflow: auto; padding: var(--space-3); } .sidebar a { display: flex; gap: var(--space-2); padding: var(--space-1) var(--space-2); border-radius: var(--radius); }
+    .main { flex: 1; min-width: 0; margin: var(--space-2); border: 1px solid var(--line); border-radius: var(--radius); display: flex; flex-direction: column; } .bar { flex: none; display: flex; gap: var(--space-2); padding: var(--space-3); border-bottom: 1px solid var(--line); }
+    .list { flex: 1; overflow-y: auto; container: list / inline-size; } .group { position: sticky; top: 0; z-index: 1; background: var(--bg-2); padding: var(--space-2) var(--space-4); }
+    .row { display: flex; align-items: center; gap: var(--space-2); height: 44px; padding: 0 var(--space-4); border-bottom: 1px solid var(--line); }
+    .key { flex: none; width: 64px; color: var(--fg-2); font-variant-numeric: tabular-nums; } .state { flex: none; width: 14px; height: 14px; border: 2px solid var(--accent); border-radius: 50%; } .title { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .fill { flex: 1; }
+    .label { flex: none; display: inline-flex; align-items: center; gap: 4px; border: 1px solid var(--line); border-radius: 99px; padding: 1px 8px; } .label::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--dot); } .face { flex: none; width: 18px; height: 18px; border-radius: 50%; background: var(--accent); }
+    .spin { animation: spin 1s linear infinite; } @keyframes spin { to { transform: rotate(1turn); } } .pulse { animation: pulse 2s infinite; } @keyframes pulse { 50% { opacity: .4; } }
+    @container list (max-width: 900px) { .date, .label:nth-of-type(n+3) { display: none; } } @container list (max-width: 640px) { .label, .key { display: none; } .row { padding: 0 var(--space-2); } }
+    @media (max-width: 1024px) { :root { --sidebar: 180px; --space-4: 10px; } } @media (max-width: 768px) { :root { --sidebar: 0px; } .sidebar { display: none; } }
+</style>
+<script>
+    document.write(`<style>:root{--fg:#e3e4e6;--fg-2:#8a8f98;--bg-0:#08090a;--bg-2:#1c1d1f;--line:#23252a;--accent:#5e6ad2;--radius:6px;--space-1:4px;--space-2:8px;--space-3:12px;--space-4:20px;${C.times(420, (i) => `--token-${i}:${i % 3 ? `hsl(${i} 60% 50%)` : `calc(var(--space-${i % 4 + 1}) * ${i % 7 + 1})`};`)}}${C.times(200, (i) => `.tint-${i}{--dot:var(--token-${(i * 3 + 1) % 420});}`)}</style>`);
+</script>
+</head>
+<body>
+<script>
+    C.mount(`<nav class="sidebar">${C.times(48, () => `<a><span class="state"></span>${C.title(2)}</a>`)}</nav><div class="main"><div class="bar"><b>${C.title(2)}</b><span class="state spin" data-unchecked></span><span>${C.words(2)}</span></div>
+        <div class="list">${C.times(5, () => `<div class="group">${C.title(2)} <span class="pulse">${C.int(1, 99)}</span></div>${C.times(50, (i) => `<div class="row"><span class="key">ENG-${C.int(100, 9999)}</span><span class="state"></span><span class="title">${C.title(C.int(3, 14))}</span><span class="fill"></span>${C.times(C.int(0, 4), () => `<span class="label tint-${C.int(0, 199)}">${C.words(C.int(1, 2))}</span>`)}<span class="date">${C.date().slice(0, 6)}</span><span class="face"></span></div>`)}`)}</div></div>`);
+</script>
+</body>
+</html>

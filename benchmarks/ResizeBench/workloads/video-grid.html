@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="lib/harness.js"></script>
+<script src="lib/content.js"></script>
+<title>Video grid of components</title>
+<!-- 180 cards made of nested custom elements with shadow trees. The resize handler sets the number of items in a row as
+     a custom property, and the guide on the left collapses at breakpoints that script decides. -->
+<style>
+    * { box-sizing: border-box; } body { margin: 0; font: 14px/1.4 Roboto, Arial, sans-serif; }
+    video-app { display: block; }
+</style>
+</head>
+<body>
+<script>
+    const sheet = (text) => { const style = new CSSStyleSheet(); style.replaceSync(text); return style; };
+    const define = (name, css, render) => {
+        const style = sheet(css);
+        customElements.define(name, class extends HTMLElement {
+            connectedCallback() {
+                if (this.shadowRoot)
+                    return;
+                const root = this.attachShadow({ mode: "open" });
+                root.adoptedStyleSheets = [style];
+                root.innerHTML = render(this);
+                this.connected?.();
+            }
+        });
+    };
+    define("video-badge", `:host { display: inline-block; background: var(--badge, #000c); color: #fff; border-radius: 4px; padding: 1px 4px; font-size: 12px; }`, () => `<slot></slot>`);
+    define("video-thumbnail", `:host { display: block; position: relative; width: 100%; aspect-ratio: 16 / 9; border-radius: var(--radius, 12px); overflow: hidden; } img { width: 100%; height: 100%; object-fit: cover; display: block; } video-badge { position: absolute; right: 8px; bottom: 8px; } .progress { position: absolute; bottom: 0; left: 0; height: 4px; width: 40%; background: red; }`,
+        (host) => `<img src="${host.getAttribute("src")}" alt=""><video-badge>${host.getAttribute("time")}</video-badge><div class="progress"></div>`);
+    define("video-details", `:host { display: flex; gap: 12px; margin-top: 12px; } .avatar { flex: none; width: 36px; height: 36px; border-radius: 50%; background: #9ab; } .text { min-width: 0; flex: 1; } ::slotted(h3) { margin: 0 !important; font-size: 16px; line-height: 22px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; } .meta { color: #606060; } :host([compact]) .avatar { display: none; }`,
+        () => `<div class="avatar"></div><div class="text"><slot name="title"></slot><div class="meta"><slot></slot></div></div>`);
+    define("video-card", `:host { display: block; width: calc(100% / var(--per-row, 4) - var(--gap, 16px)); margin: 0 calc(var(--gap, 16px) / 2) 40px; }`,
+        (host) => `<video-thumbnail src="${host.getAttribute("src")}" time="${host.getAttribute("time")}"></video-thumbnail><video-details><h3 slot="title">${host.getAttribute("name")}</h3>${host.getAttribute("meta")}</video-details>`);
+    define("video-guide", `:host { position: fixed; top: 56px; bottom: 0; left: 0; width: var(--guide, 240px); overflow-y: auto; background: #fff; } .entry { display: flex; gap: 24px; padding: 10px 12px; } .icon { flex: none; width: 24px; height: 24px; background: #555; border-radius: 50%; } :host([mini]) .entry { flex-direction: column; align-items: center; gap: 6px; font-size: 10px; }`,
+        () => C.times(40, () => `<div class="entry"><span class="icon"></span><span>${C.title(C.int(1, 2))}</span></div>`));
+    define("video-app", `:host { --gap: 16px; } header { position: fixed; z-index: 2; inset: 0 0 auto; height: 56px; display: flex; align-items: center; justify-content: space-between; padding: 0 16px; background: #fff; } header input { flex: 0 1 540px; min-width: 0; } .chips { position: sticky; top: 56px; z-index: 1; display: flex; gap: 12px; overflow: hidden; padding: 12px 24px; background: #fff; white-space: nowrap; } main { margin: 56px 0 0 var(--guide, 240px); } .grid { display: flex; flex-wrap: wrap; padding: 24px 16px 0; }`,
+        () => `<header><b>Video</b><input><span>Sign in</span></header><video-guide></video-guide><main><div class="chips">${C.times(24, () => `<span>${C.title(2)}</span>`)}</div><div class="grid">${C.times(180, (i) => `<video-card src="${C.image(i)}" time="${C.int(1, 59)}:${C.int(10, 59)}" name="${C.title(C.int(4, 14))}" meta="${C.name()} · ${C.number(1, 900)}K views"></video-card>`)}</div></main>`);
+    C.mount(`<video-app></video-app>`);
+    const app = document.querySelector("video-app");
+    const guide = app.shadowRoot.querySelector("video-guide");
+    const grid = app.shadowRoot.querySelector(".grid");
+    function resize() {
+        const guideWidth = innerWidth >= 1312 ? 240 : innerWidth >= 792 ? 72 : 0;
+        app.style.setProperty("--guide", `${guideWidth}px`);
+        guide.toggleAttribute("mini", guideWidth === 72);
+        const perRow = Math.max(1, Math.round(grid.clientWidth / 340));
+        app.style.setProperty("--per-row", perRow);
+        for (const card of grid.children)
+            card.shadowRoot.querySelector("video-details").toggleAttribute("compact", perRow === 1);
+    }
+    addEventListener("resize", resize);
+    resize();
+</script>
+</body>
+</html>

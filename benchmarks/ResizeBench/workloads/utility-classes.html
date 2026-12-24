@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="lib/harness.js"></script>
+<script src="lib/content.js"></script>
+<title>Site made of utility classes</title>
+<!-- A sheet of some 7,000 single-purpose rules, most of them in media queries for five widths, elements with a dozen
+     classes each, and script that listens to the same breakpoints with matchMedia. -->
+<style>*,::before,::after{box-sizing:border-box;border:0 solid #e5e7eb;margin:0;padding:0}body{font:16px/1.5 ui-sans-serif,system-ui,sans-serif}img{display:block;max-width:100%;height:auto}</style>
+<script>
+    const steps = [0, 1, 2, 3, 4, 5, 6, 8, 10, 12, 16, 20, 24, 32, 40, 48, 56, 64];
+    const utilities = [];
+    for (const step of steps) {
+        const size = `${step / 4}rem`;
+        for (const [name, property] of [["p", "padding"], ["m", "margin"], ["gap", "gap"], ["w", "width"], ["h", "height"], ["pt", "padding-top"], ["pb", "padding-bottom"], ["pl", "padding-left"], ["pr", "padding-right"], ["mt", "margin-top"], ["mb", "margin-bottom"], ["ml", "margin-left"], ["mr", "margin-right"], ["basis", "flex-basis"], ["top", "top"], ["left", "left"]])
+            utilities.push([`${name}-${step}`, `${property}:${size}`]);
+        utilities.push([`px-${step}`, `padding-left:${size};padding-right:${size}`], [`py-${step}`, `padding-top:${size};padding-bottom:${size}`]);
+    }
+    for (let i = 1; i <= 12; i++)
+        utilities.push([`grid-cols-${i}`, `grid-template-columns:repeat(${i},minmax(0,1fr))`], [`col-span-${i}`, `grid-column:span ${i}/span ${i}`], [`w-${i}of12`, `width:${i / .12}%`], [`order-${i}`, `order:${i}`], [`columns-${i}`, `columns:${i}`]);
+    ["xs", "sm", "base", "lg", "xl", "2xl", "3xl", "4xl", "5xl", "6xl"].forEach((name, i) => utilities.push([`text-${name}`, `font-size:${[.75, .875, 1, 1.125, 1.25, 1.5, 1.875, 2.25, 3, 3.75][i]}rem;line-height:${[1, 1.25, 1.5, 1.75, 1.75, 2, 2.25, 2.5, 3, 3.75][i]}rem`]));
+    for (const hue of [0, 40, 80, 120, 160, 200, 240, 280, 320])
+        for (let i = 1; i <= 9; i++)
+            utilities.push([`bg-${hue}-${i}`, `background:hsl(${hue} 70% ${100 - i * 9}%)`], [`text-${hue}-${i}`, `color:hsl(${hue} 70% ${100 - i * 9}%)`], [`border-${hue}-${i}`, `border-color:hsl(${hue} 70% ${100 - i * 9}%)`]);
+    utilities.push(...Object.entries({ flex: "display:flex", grid: "display:grid", block: "display:block", hidden: "display:none", "flex-row": "flex-direction:row", "flex-col": "flex-direction:column", "flex-wrap": "flex-wrap:wrap", "flex-1": "flex:1 1 0%", "items-center": "align-items:center", "items-start": "align-items:flex-start", "justify-between": "justify-content:space-between", "justify-center": "justify-content:center", "min-w-0": "min-width:0", truncate: "overflow:hidden;text-overflow:ellipsis;white-space:nowrap", rounded: "border-radius:.5rem", border: "border-width:1px", shadow: "box-shadow:0 1px 3px #0002", sticky: "position:sticky", "w-full": "width:100%", "mx-auto": "margin-left:auto;margin-right:auto", "font-bold": "font-weight:700", "text-center": "text-align:center" }));
+    const rules = (prefix) => utilities.map(([name, body]) => `.${prefix}${name}{${body}}`).join("");
+    document.write(`<style>${rules("")}${[["sm", 640], ["md", 768], ["lg", 1024], ["xl", 1280], ["xxl", 1536]].map(([name, width]) => `@media (min-width:${width}px){.container{max-width:${width}px}${rules(`${name}\\:`)}}`).join("")}</style>`);
+</script>
+</head>
+<body class="bg-200-1 text-240-9">
+<script>
+    const card = (i) => `<div class="flex flex-col sm:flex-row md:flex-col xl:flex-row gap-3 lg:gap-4 p-3 md:p-4 xl:p-6 rounded border border-200-2 bg-0-1 shadow min-w-0"><img class="w-full sm:w-32 md:w-full xl:w-24 rounded" src="${C.image(i)}" width="320" height="200" alt=""><div class="flex-1 min-w-0"><h3 class="text-base md:text-lg xl:text-xl font-bold truncate">${C.title(6)}</h3><p class="mt-1 md:mt-2 text-sm lg:text-base text-200-7">${C.paragraph(2)}</p><div class="mt-3 flex flex-wrap gap-1 lg:gap-2">${C.times(4, () => `<span class="px-2 py-1 text-xs md:text-sm rounded bg-120-2 text-120-8">${C.word()}</span>`)}</div></div></div>`;
+    C.mount(`<header class="sticky top-0 flex items-center justify-between px-4 md:px-6 lg:px-8 h-12 lg:h-16 bg-240-1 shadow"><b>${C.title(1)}</b><nav class="hidden md:flex gap-4 lg:gap-6">${C.times(8, () => `<a class="text-sm lg:text-base">${C.title(1)}</a>`)}</nav><button class="md:hidden p-2">Menu</button></header>
+        ${C.times(14, (s) => `<section class="container mx-auto px-4 md:px-6 lg:px-8 py-8 md:py-12 lg:py-16"><h2 class="text-2xl md:text-3xl lg:text-4xl xl:text-5xl font-bold text-center">${C.title(4)}</h2><p class="mt-2 md:mt-4 text-center text-base lg:text-lg">${C.paragraph(2)}</p><div class="mt-6 lg:mt-10 grid grid-cols-1 sm:grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4 lg:gap-6 xl:gap-8">${C.times(12, (i) => card(s + i))}</div></section>`)}`);
+    // The breakpoint hook of a component library, as twenty components would use it.
+    const queries = [640, 768, 1024, 1280].map((width) => matchMedia(`(min-width: ${width}px)`));
+    document.querySelectorAll("section").forEach((section) => {
+        const update = () => { section.dataset.size = ["base", "sm", "md", "lg", "xl"][queries.filter((query) => query.matches).length]; };
+        queries.forEach((query) => query.addEventListener("change", update));
+        update();
+    });
+</script>
+</body>
+</html>
