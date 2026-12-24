@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="lib/harness.js"></script>
+<script src="lib/content.js"></script>
+<title>Article with embedded frames</title>
+<!-- Sixteen frames as wide as the text around them. Each has media queries of its own, answers its own resize event, and
+     tells the page how tall it wants to be. -->
+<style>
+    body { margin: 0 auto; max-width: 1200px; padding: 0 3vw; font: 17px/1.6 Georgia, serif; } iframe { display: block; width: 100%; border: 1px solid #ccc; height: 300px; } .pair { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 16px; }
+</style>
+</head>
+<body>
+<script>
+    const inside = () => `<!DOCTYPE html><style>body{margin:0;padding:12px;font:14px/1.4 sans-serif}.g{display:grid;grid-template-columns:1fr;gap:8px}@media(min-width:360px){.g{grid-template-columns:1fr 1fr}}@media(min-width:700px){.g{grid-template-columns:repeat(4,1fr)}}img{width:100%;height:auto}</style><div id=c><h3>${C.title(4)}</h3><p>${C.paragraph(3)}</p><div class=g>${C.times(8, (i) => `<div><img src=${C.image(i)} width=300 height=200><b>${C.title(2)}</b><p>${C.sentence()}</p></div>`)}</div></div><script>const tell=()=>parent.postMessage({frame:name,height:document.querySelector('#c').offsetHeight+24},'*');addEventListener('resize',tell);addEventListener('load',tell)<\/script>`;
+    C.mount(`<h1>${C.title(6)}</h1>${C.times(8, (i) => `${C.times(3, () => `<p>${C.richParagraph(5)}</p>`)}<div class="${i % 3 ? "pair" : ""}"><iframe name="f${i * 2}"></iframe><iframe name="f${i * 2 + 1}"></iframe></div>`)}`);
+    for (const frame of document.querySelectorAll("iframe"))
+        frame.srcdoc = inside();
+    addEventListener("message", (event) => {
+        if (event.data?.frame)
+            document.querySelector(`iframe[name="${event.data.frame}"]`).style.height = `${event.data.height}px`;
+    });
+</script>
+</body>
+</html>

@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="lib/harness.js"></script>
+<script src="lib/content.js"></script>
+<title>Encyclopedia article</title>
+<!-- A very long article about a city: some 30,000 words, 900 references in columns, wide tables, an infobox and
+     pictures that text flows around, a contents list that sticks, and link boxes at the end. -->
+<style>
+    :root { --text: #202122; --subtle: #54595d; --border: #a2a9b1; --surface: #f8f9fa; --link: #3366cc; --size: 1rem; }
+    * { box-sizing: border-box; }
+    html { font-size: 100%; scroll-padding-top: 75px; }
+    body { margin: 0; background: #f8f9fa; color: var(--text); font-family: sans-serif; }
+    a { color: var(--link); text-decoration: none; }
+    a:hover { text-decoration: underline; }
+    .page-container { max-width: 99.75rem; margin: 0 auto; padding: 0 1rem; background: #fff; }
+    .site-header { display: flex; align-items: center; gap: 24px; min-height: 66px; }
+    .site-header .logo { flex: none; font: 1.4rem serif; }
+    .site-header .search { flex: 1 1 auto; display: flex; max-width: 35.7rem; }
+    .site-header input { flex: 1; min-width: 0; padding: 6px 8px; border: 1px solid var(--border); }
+    .site-header .links { display: flex; gap: 12px; margin-left: auto; font-size: .875rem; }
+    .columns { display: grid; grid-template: min-content 1fr / minmax(0, 1fr); grid-template-areas: "tabs" "content"; }
+    .contents { display: none; }
+    main { grid-area: content; min-width: 0; }
+    .toolbar { display: flex; justify-content: space-between; border-bottom: 1px solid #c8ccd1; font-size: .8125rem; }
+    .toolbar ul { display: flex; list-style: none; margin: 0; padding: 0; }
+    .toolbar li { padding: 8px; white-space: nowrap; }
+    h1, h2 { font-family: 'Linux Libertine', Georgia, Times, serif; font-weight: normal; line-height: 1.375; border-bottom: 1px solid var(--border); margin: 1em 0 .25em; }
+    h1 { font-size: 1.8em; border: 0; }
+    h2 { font-size: 1.5em; }
+    h3 { font-size: 1.2em; line-height: 1.6; margin: .3em 0 0; padding-top: .5em; }
+    .body { font-size: var(--size); line-height: 1.625; }
+    .body::after { content: ""; display: block; clear: both; }
+    .body p { margin: .5em 0 1em; }
+    sup { line-height: 1; font-size: 80%; vertical-align: super; unicode-bidi: isolate; }
+    .hatnote { font-style: italic; padding-left: 1.6em; margin-bottom: .5em; }
+    .infobox { border: 1px solid var(--border); border-spacing: 3px; background: var(--surface); margin: .5em 0 .5em 1em; padding: .2em; font-size: 88%; line-height: 1.5em; width: 22em; }
+    .infobox th, .infobox td { vertical-align: top; text-align: left; }
+    .infobox .full { text-align: center; }
+    .infobox img { max-width: 100%; height: auto; }
+    .mergedtop > * { border-top: 1px solid var(--border); }
+    figure { margin: .5em 0 1.3em 1.4em; clear: right; float: right; }
+    figure.left { margin: .5em 1.4em 1.3em 0; clear: left; float: left; }
+    figure > a { display: block; border: 1px solid #c8ccd1; border-bottom: 0; padding: 3px; background: var(--surface); }
+    figure > figcaption { border: 1px solid #c8ccd1; border-top: 0; padding: 3px; font-size: 88.4%; line-height: 1.4; background: var(--surface); }
+    figure { display: table; }
+    figure > figcaption { display: table-caption; caption-side: bottom; }
+    figure img { display: block; }
+    .wikitable { background: var(--surface); margin: 1em 0; border: 1px solid var(--border); border-collapse: collapse; }
+    .wikitable th, .wikitable td { border: 1px solid var(--border); padding: .2em .4em; }
+    .wikitable th { background: #eaecf0; text-align: center; }
+    .table-wrapper { overflow-x: auto; }
+    .gallery { display: block; margin: 0; padding: 4px; list-style: none; text-align: center; }
+    .gallery li { display: inline-block; vertical-align: top; width: 210px; margin: 4px; }
+    .gallery img { max-width: 100%; height: auto; }
+    .reflist { font-size: 90%; margin-bottom: .5em; columns: 30em; list-style-type: decimal; }
+    .reflist ol { margin: 0 0 0 3.2em; padding: 0; }
+    .reflist li { margin-bottom: .1em; break-inside: avoid-column; }
+    .reflist li:target { background: #eaf3ff; }
+    .cite { font-style: inherit; word-wrap: break-word; }
+    .navbox { border: 1px solid var(--border); width: 100%; margin: 1em auto 0; padding: 1px; font-size: 88%; line-height: 1.5em; text-align: center; background: #fdfdfd; }
+    .navbox table { width: 100%; border-spacing: 0; }
+    .navbox th { background: #ddf; white-space: nowrap; padding: .25em 1em; text-align: right; width: 1%; }
+    .navbox td { text-align: left; border-left: 2px solid #fdfdfd; width: 100%; }
+    .navbox tr:nth-child(even) td { background: #f7f7f7; }
+    .hlist ul { margin: 0; padding: 0 .25em; }
+    .hlist li { display: inline; }
+    .hlist li::after { content: " · "; font-weight: bold; }
+    .hlist li:last-child::after { content: none; }
+    footer { margin-top: 50px; padding: .75em 0; border-top: 1px solid #c8ccd1; font-size: .75rem; }
+    @media (max-width: 640px) {
+        .infobox, figure, figure.left { float: none; margin: .5em auto; }
+        .site-header .links { display: none; }
+        .infobox { width: 100%; }
+    }
+    @media (min-width: 640px) { .infobox { float: right; clear: right; } }
+    @media (min-width: 1120px) {
+        .page-container { padding: 0 2.75rem; }
+        .columns { grid-template: min-content min-content 1fr / 12.25rem minmax(0, 1fr); grid-template-areas: "title title" "contents tabs" "contents content"; column-gap: 24px; }
+        .contents { display: block; grid-area: contents; position: sticky; top: 0; align-self: start; max-height: 100vh; overflow-y: auto; padding: 12px 0; font-size: .875rem; }
+        .contents ul { list-style: none; margin: 0; padding-left: 12px; }
+        .contents li { padding: 4px 0; line-height: 1.4; }
+    }
+    @media (min-width: 1300px) { .columns { grid-template-columns: 15.5rem minmax(0, 1fr); column-gap: 36px; } }
+</style>
+</head>
+<body>
+<script>
+    const sections = Array.from({ length: 15 }, () => ({ title: C.title(C.int(1, 3)), parts: Array.from({ length: C.int(2, 5) }, () => C.title(C.int(1, 4))) }));
+    const link = (n) => `<a href="#">${C.title(n)}</a>`;
+    const thumb = (i) => {
+        const [width, height] = C.pick([[220, 147], [220, 220], [220, 124], [250, 167], [170, 255]]);
+        return `<figure${i % 4 === 3 ? ' class="left"' : ""}><a href="#"><img src="${C.image(i)}" width="${width}" height="${height}" alt=""></a><figcaption>${C.richParagraph(1)}</figcaption></figure>`;
+    };
+    const infobox = `<table class="infobox"><tbody>
+        <tr><th colspan="2" class="full">${C.title(2)}</th></tr>
+        <tr><td colspan="2" class="full"><table style="width:100%"><tbody>${C.times(3, (r) => `<tr>${C.times(2, (c) => `<td><img src="${C.image(r * 2 + c)}" width="140" height="94" alt=""></td>`)}</tr>`)}</tbody></table>${C.sentence()}</td></tr>
+        ${C.times(46, (i) => i % 9 === 0
+            ? `<tr class="mergedtop"><th colspan="2">${C.title(1)}</th></tr>`
+            : `<tr><th scope="row">${i % 3 ? "&nbsp;•&nbsp;" : ""}${C.title(C.int(1, 2))}</th><td>${C.chance(.3) ? `<ul style="margin:0;padding-left:1em">${C.times(3, () => `<li>${link(2)}</li>`)}</ul>` : `${C.number(10, 9000000)} ${C.words(2)} <sup><a href="#">[${i}]</a></sup>`}</td></tr>`)}
+        </tbody></table>`;
+    const climate = `<div class="table-wrapper"><table class="wikitable" style="width:90%;font-size:88%;text-align:center;margin:0 auto"><tbody>
+        <tr><th colspan="14">${C.title(6)}</th></tr>
+        <tr><th>Month</th>${["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec", "Year"].map((m) => `<th>${m}</th>`).join("")}</tr>
+        ${C.times(12, () => `<tr><th>${C.title(3)}</th>${C.times(13, () => `<td style="background:hsl(${C.int(0, 50)} 90% 80%)">${C.int(10, 99)}.${C.int(0, 9)}<br>(${C.int(-9, 40)}.${C.int(0, 9)})</td>`)}</tr>`)}
+        </tbody></table></div>`;
+    const dataTable = (rows, columns) => `<div class="table-wrapper"><table class="wikitable"><caption>${C.title(5)}</caption><thead><tr>${C.times(columns, () => `<th>${C.title(C.int(1, 2))}</th>`)}</tr></thead>
+        <tbody>${C.times(rows, () => `<tr><td>${link(2)}</td>${C.times(columns - 1, () => `<td>${C.chance(.2) ? C.words(5) : C.number(100, 900000)}</td>`)}</tr>`)}</tbody></table></div>`;
+    const navbox = () => `<div class="navbox"><table><tbody><tr><th colspan="2" style="text-align:center">${C.title(5)}</th></tr>
+        ${C.times(C.int(5, 9), () => `<tr><th>${C.title(2)}</th><td><div class="hlist"><ul>${C.times(C.int(8, 34), () => `<li>${link(C.int(1, 3))}</li>`)}</ul></div></td></tr>`)}</tbody></table></div>`;
+
+    let picture = 0;
+    const article = sections.map((section, s) => `<h2 id="s${s}">${section.title}</h2>
+        <div class="hatnote">${C.words(4)} <a href="#">${C.title(3)}</a></div>
+        ${section.parts.map((part, p) => `<h3 id="s${s}-${p}">${part}</h3>${C.chance(.75) ? thumb(picture++) : ""}
+            ${C.times(C.int(3, 6), () => `<p>${C.richParagraph(C.int(3, 8))}</p>`)}
+            ${s === 3 && p === 0 ? climate : ""}${s === 5 && p < 2 ? dataTable(24, 9) : ""}${s === 8 && p === 1 ? dataTable(40, 6) : ""}
+            ${s % 6 === 2 && p === 1 ? `<ul class="gallery">${C.times(8, (i) => `<li><img src="${C.image(i)}" width="200" height="133" alt=""><div>${C.sentence()}</div></li>`)}</ul>` : ""}`).join("")}`).join("");
+    const references = C.times(900, (i) => `<li id="cite_note-${i + 1}"><span><b><a href="#cite_ref-${i + 1}">^</a></b></span> <span class="reference-text"><cite class="cite">${C.name()} (${C.date()}). <a href="#">"${C.title(C.int(4, 11))}"</a>. <i>${C.title(3)}</i>. <a href="#">Archived</a> from the original on ${C.date()}<span>. Retrieved ${C.date()}</span>.</cite></span></li>`);
+
+    C.mount(`<div class="page-container">
+        <header class="site-header"><a class="logo" href="#">Encyclopedia</a><form class="search"><input placeholder="Search"><button type="button">Search</button></form><nav class="links"><a href="#">Donate</a><a href="#">Create account</a><a href="#">Log in</a></nav></header>
+        <div class="columns">
+            <nav class="contents"><b>Contents</b><ul>${sections.map((section, s) => `<li><a href="#s${s}">${section.title}</a><ul>${section.parts.map((part, p) => `<li><a href="#s${s}-${p}">${part}</a></li>`).join("")}</ul></li>`).join("")}</ul></nav>
+            <div style="grid-area:tabs"><h1>${C.title(2)}</h1><div class="toolbar"><ul><li>Article</li><li>Talk</li></ul><ul><li>Read</li><li>View source</li><li>View history</li><li>Tools</li></ul></div></div>
+            <main><div class="body"><div class="hatnote">${C.sentence()}</div>${infobox}${C.times(6, () => `<p>${C.richParagraph(7)}</p>`)}${article}
+                <h2>References</h2><div class="reflist"><ol>${references}</ol></div>${C.times(9, navbox)}</div></main>
+        </div><footer>${C.paragraph(3)}</footer></div>`);
+</script>
+</body>
+</html>

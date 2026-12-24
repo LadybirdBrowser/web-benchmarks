@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ResizeBench</title>
+<style>
+    body { max-width: 60rem; margin: 0 auto; padding: 1rem; font: 15px/1.5 Helvetica, Arial, sans-serif; color: #222; }
+    h1 { font-size: 1.5rem; }
+    li { margin: .3rem 0; }
+    span { color: #666; }
+</style>
+</head>
+<body>
+<h1>ResizeBench</h1>
+<p>Open a page and drag the edge of the window. The box in the corner shows what each new size costs. To measure, run <code>resizebench.py</code>.</p>
+<ul></ul>
+<script>
+    fetch("workloads.json").then((response) => response.json()).then((workloads) => {
+        for (const { id, page, blurb } of workloads) {
+            const item = document.createElement("li");
+            const link = document.createElement("a");
+            link.href = `workloads/${page}.html?hud`;
+            link.textContent = id;
+            const text = document.createElement("span");
+            text.textContent = ` ${blurb}`;
+            item.append(link, text);
+            document.querySelector("ul").append(item);
+        }
+    });
+</script>
+</body>
+</html>

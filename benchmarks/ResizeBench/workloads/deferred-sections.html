@@ -1,0 +1,21 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="lib/harness.js"></script>
+<script src="lib/content.js"></script>
+<title>Long page with content-visibility</title>
+<!-- 150 sections that render only near the viewport, in a page scrolled to its middle, with containment and lazy
+     pictures. Most of the page has to cost nothing. -->
+<style>
+    * { box-sizing: border-box; } body { margin: 0; font: 16px/1.6 system-ui, sans-serif; } main { max-width: 1000px; margin: 0 auto; padding: 16px; } section { content-visibility: auto; contain-intrinsic-size: auto 600px; border-bottom: 1px solid #ddd; padding: 16px 0; } .facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; } .facts div { contain: layout paint style; background: #f5f5f5; padding: 12px; } img { float: right; width: 35%; height: auto; margin-left: 16px; } aside { contain: strict; height: 80px; overflow: hidden; background: #ffe; }
+</style>
+</head>
+<body>
+<script>
+    // Which sections are rendered, and so how tall the others count, depends on where the page was before.
+    C.mount(`<main data-unchecked>${C.times(150, (i) => `<section><h2>${C.title(4)}</h2><img src="${C.image(i)}" width="960" height="640" alt="" loading="lazy">${C.times(3, () => `<p>${C.richParagraph(4)}</p>`)}<div class="facts">${C.times(6, () => `<div><b>${C.int(1, 999)}</b><br>${C.words(8)}</div>`)}</div><aside>${C.paragraph(3)}</aside></section>`)}</main>`);
+</script>
+</body>
+</html>

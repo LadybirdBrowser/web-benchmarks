@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="lib/harness.js"></script>
+<script src="lib/content.js"></script>
+<title>Landing page</title>
+<!-- Everything follows the viewport: type and space in viewport units, sections as tall as the window, layered
+     gradients, clip paths, blurs, masks, and animations that run by time and by scroll position. -->
+<style>
+    * { box-sizing: border-box; margin: 0; } :root { --step: clamp(1rem, 1vw + .5rem, 1.75rem); --pad: calc(4vw + 1vh); } body { font: var(--step)/1.5 system-ui, sans-serif; overflow-x: hidden; }
+    section { position: relative; min-height: 100svh; padding: var(--pad); display: grid; place-items: center; overflow: hidden; } h1 { font-size: clamp(3rem, 11vw, 11rem); line-height: .95; letter-spacing: -.04em; text-wrap: balance; } h2 { font-size: clamp(2rem, 6vmin + 1vw, 6rem); line-height: 1.05; text-wrap: balance; }
+    .hero { background: radial-gradient(80vw 60vh at 20% 10%, #f0f8, transparent), radial-gradient(60vw 80vh at 90% 80%, #0ff8, transparent), linear-gradient(#112, #336); color: #fff; } .blob { position: absolute; width: 40vmax; aspect-ratio: 1; border-radius: 40% 60% 55% 45%; background: #f558; filter: blur(3vmin); animation: drift 9s ease-in-out infinite alternate; } @keyframes drift { to { transform: translate(20vw, 10vh) rotate(90deg); } }
+    .slant { clip-path: polygon(0 6vw, 100% 0, 100% calc(100% - 6vw), 0 100%); background: #ffe; } .split { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 26rem), 1fr)); gap: var(--pad); align-items: center; } .split img { width: 100%; height: auto; border-radius: 3vw; mask-image: linear-gradient(#000 70%, transparent); }
+    .features { display: grid; grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr)); gap: 2vw; width: 100%; } .features article { padding: 2vw; border-radius: 1.5vw; background: #fff8; backdrop-filter: blur(10px); box-shadow: 0 1vw 3vw #0002; animation: rise linear both; animation-timeline: view(); animation-range: entry 0% cover 30%; } @keyframes rise { from { opacity: .2; transform: translateY(8vh); } }
+    .marquee { display: flex; gap: 4vw; font-size: 5vw; white-space: nowrap; animation: marquee 20s linear infinite; } @keyframes marquee { to { transform: translateX(-50%); } } .snap { display: flex; gap: 2vw; overflow-x: auto; scroll-snap-type: x mandatory; width: 100%; } .snap figure { flex: 0 0 min(80vw, 30rem); scroll-snap-align: center; } .snap img { width: 100%; height: 50vh; object-fit: cover; } .fixed { background: url(images/4.png) center / cover fixed; color: #fff; }
+    @media (orientation: portrait) { section { min-height: 70svh; } } @media (min-aspect-ratio: 16/9) { .split { gap: 8vw; } } @media (prefers-reduced-motion: no-preference) and (min-width: 700px) { .hero h1 { animation: glow 4s infinite alternate; } } @keyframes glow { to { text-shadow: 0 0 3vw #f0f; } }
+</style>
+</head>
+<body>
+<script>
+    C.mount(`<section class="hero"><div class="blob" data-unchecked></div><div class="blob" style="right:0;animation-delay:-4s" data-unchecked></div><h1>${C.title(5)}</h1><p style="max-width:40ch">${C.paragraph(2)}</p></section>
+        ${C.times(6, (s) => `<section class="slant"><div class="split"><div><h2>${C.title(5)}</h2><p>${C.paragraph(4)}</p></div><img src="${C.image(s)}" width="960" height="640" alt=""></div></section>
+        <section><h2>${C.title(4)}</h2><div class="features">${C.times(9, () => `<article><svg viewBox="0 0 24 24" width="3em"><path d="M4 12l5 5L20 6" stroke="#08f" fill="none"/></svg><h3>${C.title(3)}</h3><p>${C.paragraph(2)}</p></article>`)}</div></section>
+        ${s % 2 ? `<section class="fixed"><h2>${C.title(6)}</h2><div class="marquee" data-unchecked>${C.times(12, () => `<span>${C.title(2)}</span>`)}</div></section>` : `<section><div class="snap">${C.times(8, (i) => `<figure><img src="${C.image(i)}" alt=""><figcaption>${C.sentence()}</figcaption></figure>`)}</div></section>`}`)}`);
+</script>
+</body>
+</html>

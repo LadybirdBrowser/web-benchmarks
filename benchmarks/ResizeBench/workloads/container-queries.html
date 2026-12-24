@@ -1,0 +1,24 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="lib/harness.js"></script>
+<script src="lib/content.js"></script>
+<title>Container queries inside container queries</title>
+<!-- Resizable regions of cards of widgets, each a size container for the next: named containers, container units, and
+     style queries on a custom property that the size queries set. -->
+<style>
+    * { box-sizing: border-box; } body { margin: 0; font: 14px/1.4 system-ui, sans-serif; } .shell { container: shell / inline-size; }
+    .regions { display: grid; gap: 16px; padding: 16px; } @container shell (min-width: 700px) { .regions { grid-template-columns: 1fr 2fr; } } @container shell (min-width: 1100px) { .regions { grid-template-columns: 1fr 2fr 1fr; } }
+    .region { container: region / inline-size; min-width: 0; } .cards { display: grid; gap: 1cqi; } @container region (min-width: 420px) { .cards { grid-template-columns: 1fr 1fr; } } @container region (min-width: 640px) { .cards { grid-template-columns: repeat(3, 1fr); } }
+    .card { container: card / inline-size; border: 1px solid #ccc; --density: loose; } .inner { display: grid; gap: 2cqi; padding: 4cqi; font-size: clamp(12px, 5cqi, 18px); } @container card (max-width: 220px) { .inner { --density: tight; } .optional { display: none; } } @container card (min-width: 280px) { .inner { grid-template-columns: auto 1fr; } }
+    .widget { container-type: inline-size; min-width: 0; } .widget div { display: flex; gap: 4px; } @container (max-width: 120px) { .widget div { flex-direction: column; } } @container style(--density: tight) { .widget div { gap: 1px; font-size: 11px; } } .bar { height: 6px; width: 60cqw; background: #48c; }
+</style>
+</head>
+<body>
+<script>
+    C.mount(`<div class="shell">${C.times(2, () => `<div class="regions">${C.times(3, () => `<div class="region"><div class="cards">${C.times(14, () => `<div class="card"><div class="inner"><b>${C.title(2)}</b><span class="optional">${C.sentence()}</span>${C.times(3, () => `<div class="widget"><div><span>${C.word()}</span><span>${C.int(1, 999)}</span></div><div class="bar"></div></div>`)}</div></div>`)}</div></div>`)}</div>`)}</div>`);
+</script>
+</body>
+</html>

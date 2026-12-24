@@ -54,6 +54,12 @@ events, editing, observers, timers, URL/history, storage). See
 `benchmarks/ReflowBench/README.md`, which also describes a tool that compares
 Chrome, Firefox, WebKit and Ladybird on a Mac.
 
+`ResizeBench` resizes a real browser window over 31 realistic pages and measures what
+each new size costs. It drives the browser through WebDriver, so the Ladybird executable
+needs `ladybird-driver` beside it. An iteration takes about 8 seconds. See
+`benchmarks/ResizeBench/README.md`, which also describes the tool that compares builds
+and browsers.
+
 `JetStream3` is all of JetStream 3.0, imported from the `JetStream3.0` branch
 of https://github.com/WebKit/JetStream at commit
 `06785cf861ac44855f168cbbe829278c2802e6de`. It is a training workload for

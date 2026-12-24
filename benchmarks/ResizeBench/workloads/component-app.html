@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="lib/harness.js"></script>
+<script src="lib/content.js"></script>
+<title>Application that renders on resize</title>
+<!-- A small virtual DOM with hooks and a scheduler. Components read the window's size through a hook, so each resize
+     renders a tree of some 3,000 nodes again, changes what differs, and measures in layout effects. -->
+<style>
+    * { box-sizing: border-box; } body { margin: 0; font: 14px/1.4 system-ui, sans-serif; } .app { display: flex; } .side { flex: none; padding: 12px; background: #f5f5f7; } .content { flex: 1; min-width: 0; padding: 16px; } .item { border: 1px solid #ddd; border-radius: 6px; padding: 10px; } .item.small { padding: 4px; font-size: 12px; } .item p { margin: 4px 0; } .tag { display: inline-block; background: #eef; padding: 0 6px; margin-right: 4px; border-radius: 4px; }
+</style>
+</head>
+<body>
+<div id="root"></div>
+<script>
+    const h = (type, props, ...children) => ({ type, props: props || {}, children: children.flat().filter((child) => child !== null && child !== false).map((child) => typeof child === "object" ? child : { type: "#text", props: {}, children: [], text: String(child) }) });
+    let instance = null, hook = 0;
+    const effects = [];
+    const useState = (initial) => { const owner = instance, i = hook++; owner.hooks[i] ||= [initial, (value) => { if (!Object.is(owner.hooks[i][0], value)) { owner.hooks[i][0] = value; schedule(); } }]; return owner.hooks[i]; };
+    const useEffect = (effect) => { const i = hook++; if (!instance.hooks[i]) { instance.hooks[i] = true; effects.push(effect); } };
+    const useLayoutEffect = (effect) => { hook++; effects.push(effect); };
+    const useRef = () => { const i = hook++; return instance.hooks[i] ||= { current: null }; };
+    function patch(parent, old, next, before) {
+        if (typeof next.type === "function") {
+            next.owner = old && old.type === next.type ? old.owner : { hooks: [] };
+            [instance, hook] = [next.owner, 0];
+            next.rendered = next.type(next.props, next.children);
+            next.node = patch(parent, old && old.type === next.type ? old.rendered : (old && parent.removeChild(dom(old)), null), next.rendered, before);
+            return next.node;
+        }
+        if (!old || old.type !== next.type) {
+            next.node = next.type === "#text" ? document.createTextNode(next.text) : document.createElement(next.type);
+            if (old)
+                parent.replaceChild(next.node, dom(old));
+            else
+                parent.insertBefore(next.node, before || null);
+            old = { props: {}, children: [] };
+        } else {
+            next.node = old.node;
+            if (next.type === "#text" && old.text !== next.text)
+                next.node.data = next.text;
+        }
+        for (const [key, value] of Object.entries(next.props)) {
+            if (key === "ref")
+                value.current = next.node;
+            else if (key === "style") {
+                for (const [name, part] of Object.entries(value)) if (old.props.style?.[name] !== part) next.node.style[name] = part;
+            } else if (old.props[key] !== value)
+                next.node[key] = value;
+        }
+        next.children.forEach((child, i) => patch(next.node, old.children[i], child));
+        for (let i = next.children.length; i < old.children.length; i++)
+            next.node.removeChild(dom(old.children[i]));
+        return next.node;
+    }
+    const dom = (node) => node.rendered ? dom(node.rendered) : node.node;
+    const channel = new MessageChannel();
+    let tree = null, isScheduled = false;
+    function schedule() { if (!isScheduled) { isScheduled = true; channel.port2.postMessage(0); } }
+    function render() { isScheduled = false; const next = h(App); patch(document.querySelector("#root"), tree, next); tree = next; effects.splice(0).forEach((effect) => effect()); }
+    channel.port1.onmessage = render;
+
+    const data = Array.from({ length: 220 }, () => ({ title: C.title(5), text: C.paragraph(2), tags: C.words(4).split(" "), count: C.int(1, 999) }));
+    function useWindowSize() { const [size, setSize] = useState(`${innerWidth}x${innerHeight}`); useEffect(() => addEventListener("resize", () => setSize(`${innerWidth}x${innerHeight}`))); return size.split("x").map(Number); }
+    function Item({ item, isSmall, columns }) {
+        const text = useRef(), [isCut, setCut] = useState(false);
+        useLayoutEffect(() => setCut(text.current.scrollHeight > text.current.clientHeight + 1));
+        return h("div", { className: isSmall ? "item small" : "item" }, h("b", null, item.title), h("p", { ref: text, style: { maxHeight: columns > 2 ? "60px" : "40px", overflow: "hidden" } }, item.text), h("div", null, item.tags.slice(0, isSmall ? 2 : 4).map((tag) => h("span", { className: "tag" }, tag))), h("small", null, `${item.count} views`, isCut ? " · more" : ""));
+    }
+    function Grid({ width }) { const columns = Math.max(1, Math.floor(width / 260)); return h("div", { style: { display: "grid", gap: "12px", gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))` } }, data.map((item) => h(Item, { item, columns, isSmall: columns < 3 }))); }
+    function Side({ width }) { return h("div", { className: "side", style: { width: `${width}px` } }, data.slice(0, 40).map((item) => h("div", { style: { overflow: "hidden", whiteSpace: "nowrap", textOverflow: "ellipsis" } }, width > 100 ? item.title : item.title[0]))); }
+    function App() { const [width, height] = useWindowSize(), side = width > 1000 ? 240 : width > 700 ? 160 : 48; return h("div", { className: "app" }, h(Side, { width: side }), h("div", { className: "content" }, h("h1", null, `${width} by ${height}`), h(Grid, { width: width - side - 32 }))); }
+    render();
+</script>
+</body>
+</html>

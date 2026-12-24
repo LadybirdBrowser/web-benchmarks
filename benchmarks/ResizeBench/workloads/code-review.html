@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="lib/harness.js"></script>
+<script src="lib/content.js"></script>
+<title>Code review</title>
+<!-- 18 changed files as tables of code: the old and the new side by side, long lines that wrap anywhere, headers
+     that stick, and comments between the lines. -->
+<style>
+    * { box-sizing: border-box; } body { margin: 0; font: 14px/1.5 system-ui, sans-serif; }
+    .page { display: grid; grid-template-columns: 296px minmax(0, 1fr); gap: 16px; padding: 16px; } .files { position: sticky; top: 0; max-height: 100vh; overflow: auto; align-self: start; } .files div { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; direction: rtl; text-align: left; }
+    .file { border: 1px solid #d0d7de; border-radius: 6px; margin-bottom: 16px; } .file > header { position: sticky; top: 0; display: flex; gap: 8px; background: #f6f8fa; padding: 8px 12px; z-index: 1; } .file > header code { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    table { width: 100%; border-collapse: collapse; table-layout: fixed; font: 12px/20px ui-monospace, Menlo, monospace; } col.n { width: 44px; } .n { color: #6e7781; text-align: right; padding: 0 8px; vertical-align: top; } .code { white-space: pre-wrap; overflow-wrap: anywhere; padding: 0 10px 0 22px; position: relative; } .code::before { content: attr(data-mark); position: absolute; left: 8px; }
+    .add { background: #e6ffec; } .del { background: #ffebe9; } .add mark { background: #abf2bc; } .k { color: #cf222e; } .s { color: #0a3069; } .comment { padding: 12px; font: 14px/1.5 system-ui, sans-serif; max-width: 780px; }
+    @media (max-width: 1012px) { .page { grid-template-columns: minmax(0, 1fr); } .files { display: none; } } @media (max-width: 760px) { table { font-size: 11px; } col.n { width: 32px; } .n { padding: 0 4px; } }
+</style>
+</head>
+<body>
+<script>
+    const line = () => `${" ".repeat(4 * C.int(0, 5))}${C.times(C.int(1, 16), () => C.pick([() => C.word(), () => `<span class="k">${C.word()}</span>`, () => `<span class="s">"${C.word()}"</span>`, () => `${C.word()}.${C.word()}(<mark>${C.word()}</mark>);`])() + " ")}`;
+    const paths = Array.from({ length: 18 }, () => `${C.word()}/${C.word()}/${C.word()}_${C.word()}.rs`);
+    C.mount(`<div class="page"><nav class="files">${paths.map((path) => `<div>${path}</div>`).join("")}</nav><main>${paths.map((path) => `<section class="file"><header><code>${path}</code><span>+${C.int(1, 99)}</span><button>Viewed</button></header>
+        <table><colgroup><col class="n"><col><col class="n"><col></colgroup><tbody>${C.times(C.int(12, 60), (i) => C.chance(.03) ? `<tr><td colspan="4"><div class="comment"><b>${C.name()}</b> ${C.richParagraph(3)}</div></td></tr>` : (() => { const kind = C.pick(["", "", "", "add", "del"]); return `<tr><td class="n">${i}</td><td class="code ${kind === "del" ? "del" : ""}" data-mark="${kind === "del" ? "-" : ""}">${kind === "add" ? "" : line()}</td><td class="n">${i}</td><td class="code ${kind === "add" ? "add" : ""}" data-mark="${kind === "add" ? "+" : ""}">${kind === "del" ? "" : line()}</td></tr>`; })())}</tbody></table></section>`).join("")}</main></div>`);
+</script>
+</body>
+</html>

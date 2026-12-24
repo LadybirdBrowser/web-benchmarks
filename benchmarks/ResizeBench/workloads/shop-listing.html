@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="lib/harness.js"></script>
+<script src="lib/content.js"></script>
+<title>Shop listing</title>
+<!-- Filters beside 100 product cards. The grid picks its own number of columns, and each card is a size container that
+     changes its layout by its own width. -->
+<style>
+    * { box-sizing: border-box; }
+    body { margin: 0; font: 15px/1.45 system-ui, sans-serif; }
+    .page { display: flex; gap: 24px; padding: 16px clamp(8px, 2vw, 32px); }
+    .filters { flex: 0 0 240px; }
+    fieldset { border: 0; border-top: 1px solid #ddd; margin: 0; padding: 12px 0; }
+    label { display: flex; gap: 8px; align-items: baseline; }
+    label span { margin-left: auto; color: #777; }
+    .results { flex: 1; min-width: 0; }
+    .chips { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 16px; }
+    .chips span { padding: 4px 12px; border: 1px solid #bbb; border-radius: 99px; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 16px; }
+    .cell { container: card / inline-size; }
+    .card { display: flex; flex-direction: column; height: 100%; border: 1px solid #e3e3e3; border-radius: 8px; overflow: hidden; }
+    .card img { width: 100%; aspect-ratio: 1; object-fit: cover; display: block; }
+    .card .info { padding: clamp(8px, 5cqi, 20px); display: flex; flex-direction: column; flex: 1; gap: 6px; }
+    .card h3 { margin: 0; font-size: clamp(14px, 6.5cqi, 20px); line-height: 1.25; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+    .price { font-size: 1.3em; font-weight: 700; } .price s { font-size: .6em; font-weight: 400; color: #888; }
+    .card button { margin-top: auto; padding: 8px; border: 0; border-radius: 6px; background: #06c; color: #fff; }
+    .extra { display: none; }
+    @container card (min-width: 260px) { .extra { display: block; font-size: 13px; color: #555; } .card button { align-self: flex-start; } }
+    @container card (min-width: 330px) { .card { flex-direction: row; } .card img { width: 42%; aspect-ratio: auto; } }
+    @media (max-width: 860px) { .page { flex-direction: column; } .filters { flex-basis: auto; display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 0 16px; } }
+</style>
+</head>
+<body>
+<script>
+    C.mount(`<div class="page"><aside class="filters">${C.times(7, () => `<fieldset><legend>${C.title(1)}</legend>${C.times(C.int(4, 9), () => `<label><input type="checkbox">${C.words(C.int(1, 3))}<span>${C.int(1, 900)}</span></label>`)}</fieldset>`)}</aside>
+        <div class="results"><h1>${C.title(3)}</h1><div class="chips">${C.times(22, () => `<span>${C.words(C.int(1, 3))}</span>`)}</div>
+        <div class="grid">${C.times(100, (i) => `<div class="cell"><article class="card"><img src="${C.image(i)}" alt="" loading="lazy"><div class="info"><h3>${C.title(C.int(3, 12))}</h3><div>${"★".repeat(C.int(1, 5))} <small>(${C.number(1, 9000)})</small></div>
+            <div class="price">$${C.int(5, 900)}.${C.int(10, 99)} <s>$${C.int(900, 1200)}</s></div><p class="extra">${C.paragraph(2)}</p><button>Add to cart</button></div></article></div>`)}</div></div></div>`);
+</script>
+</body>
+</html>

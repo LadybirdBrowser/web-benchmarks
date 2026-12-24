@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="lib/harness.js"></script>
+<script src="lib/content.js"></script>
+<title>Data tables</title>
+<!-- Automatic table layout: columns as wide as their contents need, spanning cells, collapsed borders, sticky headers,
+     a fixed table and tables inside cells. -->
+<style>
+    body { margin: 16px; font: 13px/1.4 Arial, sans-serif; }
+    table { border-collapse: collapse; width: 100%; margin-bottom: 24px; }
+    th, td { border: 1px solid #ccc; padding: 4px 8px; text-align: left; vertical-align: top; }
+    thead th { position: sticky; top: 0; background: #eef; z-index: 1; }
+    tbody th { position: sticky; left: 0; background: #f7f7ff; }
+    .number { text-align: right; font-variant-numeric: tabular-nums; }
+    tr:nth-child(2n) td { background: #fafafa; }
+    .separate { border-collapse: separate; border-spacing: 2px; }
+    .fixed { table-layout: fixed; } .fixed td { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .status { display: inline-block; padding: 1px 6px; border-radius: 8px; background: #cfc; }
+    @media (max-width: 900px) { .optional { display: none; } }
+    @media (max-width: 640px) { .stack, .stack tbody, .stack tr, .stack td { display: block; } .stack thead { display: none; } .stack td { border-top: 0; } }
+</style>
+</head>
+<body>
+<script>
+    C.mount(`<h1>${C.title(3)}</h1><table><thead><tr><th>Name</th>${C.times(9, (i) => `<th class="${i > 5 ? "optional" : ""}">${C.title(C.int(1, 2))}</th>`)}</tr></thead>
+        <tbody>${C.times(130, () => `<tr><th>${C.name()}</th><td>${C.words(C.int(2, 14))}</td>${C.times(4, () => `<td class="number">${C.number(1, 9999999)}</td>`)}<td><span class="status">${C.word()}</span></td>${C.times(3, () => `<td class="optional">${C.date()}</td>`)}</tr>`)}</tbody></table>
+        <table class="separate"><tbody>${C.times(20, () => `<tr><th rowspan="3">${C.title(2)}</th><td colspan="2">${C.sentence()}</td><td rowspan="2">${C.words(6)}</td><td>${C.int(1, 999)}</td></tr><tr><td>${C.words(4)}</td><td>${C.words(9)}</td><td>${C.int(1, 999)}</td></tr><tr><td colspan="4">${C.sentence()}</td></tr>`)}</tbody></table>
+        <table class="fixed"><colgroup><col style="width:20%"><col><col style="width:90px"><col><col></colgroup><tbody>${C.times(80, () => `<tr>${C.times(5, () => `<td>${C.words(C.int(2, 12))}</td>`)}</tr>`)}</tbody></table>
+        <table class="stack"><thead><tr>${C.times(5, () => `<th>${C.title(1)}</th>`)}</tr></thead><tbody>${C.times(60, () => `<tr>${C.times(4, () => `<td>${C.words(C.int(1, 9))}</td>`)}<td><table><tbody><tr><td>${C.word()}</td><td>${C.int(1, 99)}</td></tr></tbody></table></td></tr>`)}</tbody></table>`);
+</script>
+</body>
+</html>

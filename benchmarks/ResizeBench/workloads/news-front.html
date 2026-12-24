@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="lib/harness.js"></script>
+<script src="lib/content.js"></script>
+<title>News front page</title>
+<!-- Story cards in grids that change their columns at five breakpoints, fluid type, srcset, clamped lines, advert
+     boxes in frames, and a ticker. -->
+<style>
+    * { box-sizing: border-box; margin: 0; }
+    body { font: 16px/1.4 Georgia, serif; color: #121212; }
+    img { max-width: 100%; height: auto; display: block; }
+    .wrap { max-width: 1300px; margin: 0 auto; padding: 0 clamp(12px, 3vw, 40px); }
+    .masthead { text-align: center; padding: 1.5rem 0; border-bottom: 1px solid #ccc; }
+    .masthead h1 { font-size: clamp(2rem, 1rem + 5vw, 5rem); letter-spacing: -.03em; line-height: 1; }
+    nav { position: sticky; top: 0; z-index: 2; background: #fff; border-bottom: 3px double #333; overflow: hidden; }
+    nav ul { display: flex; flex-wrap: wrap; height: 40px; overflow: hidden; justify-content: center; list-style: none; padding: 0; gap: 0 1.2rem; font: 13px/40px Arial, sans-serif; }
+    .ticker { display: flex; gap: 2rem; overflow: hidden; white-space: nowrap; font: 13px/32px Arial, sans-serif; }
+    .lead { display: grid; gap: 24px; padding: 24px 0; grid-template-columns: 1fr; }
+    .lead h2 { font-size: clamp(1.5rem, 1rem + 2vw, 2.75rem); line-height: 1.1; text-wrap: balance; }
+    .grid { display: grid; gap: 24px 20px; grid-template-columns: 1fr; padding: 24px 0; border-top: 1px solid #333; }
+    .card { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+    .card h3 { font-size: 1.15rem; line-height: 1.2; }
+    .card p { font-size: .9rem; color: #444; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; }
+    .card .meta { margin-top: auto; font: 11px Arial, sans-serif; color: #777; display: flex; justify-content: space-between; }
+    .card picture img { width: 100%; aspect-ratio: 3 / 2; object-fit: cover; }
+    .opinion { columns: 3 220px; column-gap: 24px; column-rule: 1px solid #ddd; padding: 24px 0; }
+    .opinion article { break-inside: avoid; margin-bottom: 16px; }
+    .ad { margin: 0 auto; border: 0; display: block; width: 100%; max-width: 970px; height: 120px; background: #eee; }
+    @media (min-width: 600px) { .grid { grid-template-columns: repeat(2, 1fr); } }
+    @media (min-width: 740px) { .lead { grid-template-columns: 2fr 1fr; } .grid { grid-template-columns: repeat(3, 1fr); } }
+    @media (min-width: 980px) { .lead { grid-template-columns: 1fr 2.2fr 1fr; } .grid { grid-template-columns: repeat(4, 1fr); } .grid .card:first-child { grid-column: span 2; grid-row: span 2; } }
+    @media (min-width: 1140px) { .grid { grid-template-columns: repeat(5, 1fr); } }
+    @media (max-width: 599px) { .card { display: grid; grid-template-columns: 1fr 110px; } .card picture { grid-column: 2; grid-row: 1 / span 3; } .ticker { display: none; } }
+</style>
+</head>
+<body>
+<script>
+    const picture = (i) => `<picture><source media="(min-width: 980px)" srcset="${C.image(i)} 1x, ${C.image(i)}?2 2x"><img src="${C.image(i + 1)}" srcset="${C.image(i + 1)} 960w, ${C.image(i + 1)}?s 480w" sizes="(min-width: 980px) 20vw, (min-width: 600px) 50vw, 110px" width="960" height="640" alt="" loading="lazy"></picture>`;
+    const card = (i) => `<article class="card">${C.chance(.7) ? picture(i) : ""}<h3><a>${C.title(C.int(5, 12))}</a></h3><p>${C.paragraph(2)}</p><div class="meta"><span>${C.name()}</span><time>${C.int(2, 59)} min</time></div></article>`;
+    const ad = `<iframe class="ad" title="Advert" srcdoc="<style>body{margin:0;display:flex;align-items:center;justify-content:space-around;height:100vh;font:3vw sans-serif}@media(max-width:700px){b{display:none}}</style><i>Advert</i><b>Buy one</b><b>Get two</b>"></iframe>`;
+    C.mount(`<div class="wrap"><header class="masthead"><h1>The Daily Reflow</h1></header>
+        <nav><ul>${C.times(24, () => `<li>${C.title(1)}</li>`)}</ul></nav>
+        <div class="ticker">${C.times(16, () => `<span>${C.title(2)} <b>${C.int(1, 99)}.${C.int(0, 9)}%</b></span>`)}</div>
+        <section class="lead"><div>${C.times(3, (i) => card(i))}</div><article><h2>${C.title(11)}</h2>${picture(3)}<p>${C.paragraph(6)}</p></article><div>${C.times(5, () => `<article class="card"><h3>${C.title(8)}</h3><p>${C.paragraph(2)}</p></article>`)}</div></section>
+        ${C.times(9, (s) => `${s % 3 === 1 ? ad : ""}<h2>${C.title(1)}</h2><section class="grid">${C.times(11, (i) => card(s * 11 + i))}</section>`)}
+        <section class="opinion">${C.times(24, () => `<article><h3>${C.title(7)}</h3><p>${C.paragraph(3)}</p><small>${C.name()}</small></article>`)}</section></div>`);
+</script>
+</body>
+</html>

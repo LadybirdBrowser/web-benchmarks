@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="lib/harness.js"></script>
+<script src="lib/content.js"></script>
+<title>Reference documentation</title>
+<!-- A three-column reference site: a deep tree on the left, an outline on the right that an IntersectionObserver
+     keeps in step, and long pages of prose, code and property tables between them. -->
+<style>
+    * { box-sizing: border-box; }
+    :root { --sidebar: 280px; --outline: 220px; --line: #dfe3e8; --code: #f6f8fa; }
+    body { margin: 0; font: 16px/1.6 system-ui, -apple-system, sans-serif; color: #1b1f24; }
+    header { position: sticky; top: 0; z-index: 3; display: flex; align-items: center; gap: 16px; height: 56px; padding: 0 20px; background: #fffd; backdrop-filter: blur(8px); border-bottom: 1px solid var(--line); }
+    header input { margin-left: auto; width: clamp(120px, 30vw, 360px); }
+    .shell { display: grid; grid-template-columns: var(--sidebar) minmax(0, 1fr) var(--outline); max-width: 1500px; margin: 0 auto; }
+    .tree, .outline { position: sticky; top: 56px; align-self: start; max-height: calc(100vh - 56px); overflow-y: auto; padding: 16px; font-size: 14px; }
+    .tree ul { list-style: none; margin: 0; padding-left: 14px; }
+    .tree a, .outline a { display: block; padding: 3px 8px; border-radius: 4px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .outline a.current { background: #ddf4ff; font-weight: 600; }
+    main { padding: 24px clamp(16px, 4vw, 48px); min-width: 0; }
+    code { font: 85% ui-monospace, Menlo, monospace; background: var(--code); padding: .15em .35em; border-radius: 4px; }
+    pre { position: relative; overflow-x: auto; background: var(--code); padding: 16px; border-radius: 6px; }
+    pre code { background: none; padding: 0; }
+    .k { color: #cf222e; } .s { color: #0a3069; } .c { color: #6e7781; }
+    table { display: block; overflow-x: auto; border-collapse: collapse; max-width: 100%; }
+    td, th { border: 1px solid var(--line); padding: 6px 13px; text-align: left; }
+    .note { display: flex; gap: 12px; border-left: 4px solid #0969da; padding: 8px 16px; background: #ddf4ff55; }
+    dl { display: grid; grid-template-columns: fit-content(40%) 1fr; gap: 8px 16px; }
+    dd { margin: 0; }
+    @media (max-width: 1200px) { .shell { grid-template-columns: var(--sidebar) minmax(0, 1fr); } .outline { display: none; } }
+    @media (max-width: 800px) { .shell { grid-template-columns: minmax(0, 1fr); } .tree { position: static; max-height: 240px; border-bottom: 1px solid var(--line); } dl { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<script>
+    const token = () => C.pick([() => `<span class="k">${C.word()}</span>`, () => `<span class="s">"${C.words(2)}"</span>`, () => C.word(), () => `${C.word()}(${C.word()})`])();
+    const code = () => `<pre><code>${C.times(C.int(5, 22), () => `${" ".repeat(4 * C.int(0, 4))}${C.times(C.int(2, 12), () => token() + " ")}${C.chance(.15) ? `<span class="c">// ${C.words(6)}</span>` : ""}\n`)}</code></pre>`;
+    const prose = (n) => `<p>${C.richParagraph(n).replace(/<b>([^<]*)<\/b>/g, "<code>$1</code>")}</p>`;
+    const tree = (depth) => `<ul>${C.times(depth ? 6 : 5, () => `<li><a href="#">${C.title(C.int(1, 4))}</a>${depth && C.chance(.6) ? tree(depth - 1) : ""}</li>`)}</ul>`;
+    const headings = Array.from({ length: 26 }, () => C.title(3));
+    C.mount(`<header><b>Reference</b><span>v${C.int(1, 9)}.${C.int(0, 20)}</span><input placeholder="Search"></header><div class="shell">
+        <nav class="tree">${tree(3)}</nav>
+        <main><h1>${C.title(3)}</h1>${headings.map((heading, i) => `<section id="h${i}"><h2>${heading}</h2>${prose(5)}${code()}${prose(4)}
+            ${i % 3 === 0 ? `<table><thead><tr><th>Name</th><th>Type</th><th>Default</th><th>Description</th></tr></thead><tbody>${C.times(9, () => `<tr><td><code>${C.word()}</code></td><td><code>${C.word()} | ${C.word()}</code></td><td>${C.int(0, 9)}</td><td>${C.sentence()}</td></tr>`)}</tbody></table>` : ""}
+            ${i % 4 === 1 ? `<div class="note"><b>Note</b><div>${prose(2)}</div></div>` : ""}
+            ${i % 4 === 2 ? `<dl>${C.times(8, () => `<dt><code>${C.words(2)}</code></dt><dd>${C.paragraph(2)}</dd>`)}</dl>` : ""}
+            <ul>${C.times(5, () => `<li>${C.sentence()}</li>`)}</ul></section>`).join("")}</main>
+        <nav class="outline">${headings.map((heading, i) => `<a href="#h${i}">${heading}</a>`).join("")}</nav></div>`);
+    const links = new Map(headings.map((_, i) => [`h${i}`, document.querySelector(`.outline a[href="#h${i}"]`)]));
+    const visible = new Set();
+    const observer = new IntersectionObserver((entries) => {
+        for (const entry of entries)
+            visible[entry.isIntersecting ? "add" : "delete"](entry.target.id);
+        let isFirst = true;
+        for (const [id, link] of links) {
+            const isCurrent = isFirst && visible.has(id);
+            link.classList.toggle("current", isCurrent);
+            if (isCurrent)
+                isFirst = false;
+        }
+    }, { rootMargin: "-56px 0px -40% 0px", threshold: [0, .25, .5, .75, 1] });
+    document.querySelectorAll("main section").forEach((section) => observer.observe(section));
+</script>
+</body>
+</html>

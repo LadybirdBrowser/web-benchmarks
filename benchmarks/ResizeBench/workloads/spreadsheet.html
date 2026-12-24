@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="lib/harness.js"></script>
+<script src="lib/content.js"></script>
+<title>Spreadsheet</title>
+<!-- A formula bar and tabs around a grid of 60 by 26 cells with frozen headers, and a selection that script places from
+     the cells' rects after every resize. -->
+<style>
+    * { box-sizing: border-box; } html, body { height: 100%; margin: 0; } body { display: grid; grid-template-rows: auto auto 1fr auto; font: 13px Arial, sans-serif; }
+    .ribbon { display: flex; flex-wrap: wrap; gap: 4px; padding: 6px; } .formula { display: flex; border: solid #ccc; border-width: 1px 0; } .formula input { flex: 1; border: 0; }
+    .sheet { overflow: auto; position: relative; min-height: 0; } .cells { display: grid; grid-template-columns: 46px repeat(26, minmax(max-content, 1fr)); width: max-content; min-width: 100%; }
+    .cells > div { border: solid #e2e3e3; border-width: 0 1px 1px 0; padding: 2px 4px; height: 22px; white-space: nowrap; } .cells .top { position: sticky; top: 0; background: #f8f9fa; text-align: center; z-index: 1; } .cells .side { position: sticky; left: 0; background: #f8f9fa; } .number { text-align: right; }
+    #selection { position: absolute; border: 2px solid #1a73e8; pointer-events: none; } .tabs { display: flex; gap: 2px; overflow: hidden; } .tabs span { padding: 6px 14px; background: #eee; white-space: nowrap; }
+</style>
+</head>
+<body>
+<script>
+    C.mount(`<div class="ribbon">${C.times(40, () => `<button>${C.word()}</button>`)}</div><div class="formula"><span>B2</span><input value="=SUM(B2:F40)"></div>
+        <div class="sheet"><div class="cells"><div class="top"></div>${C.times(26, (i) => `<div class="top">${String.fromCharCode(65 + i)}</div>`)}${C.times(60, (r) => `<div class="side">${r + 1}</div>${C.times(26, () => C.chance(.6) ? `<div class="number">${C.number(1, 99999)}</div>` : `<div>${C.chance(.4) ? C.words(2) : ""}</div>`)}`)}</div><div id="selection"></div></div>
+        <div class="tabs">${C.times(20, () => `<span>${C.title(2)}</span>`)}</div>`);
+    const sheet = document.querySelector(".sheet"), cells = document.querySelector(".cells"), selection = document.querySelector("#selection");
+    function select() {
+        const base = sheet.getBoundingClientRect(), first = cells.children[27 + 2].getBoundingClientRect(), last = cells.children[27 * 20 + 6].getBoundingClientRect();
+        selection.style.cssText = `left:${first.left - base.left + sheet.scrollLeft}px;top:${first.top - base.top + sheet.scrollTop}px;width:${last.right - first.left}px;height:${last.bottom - first.top}px`;
+    }
+    addEventListener("resize", select);
+    select();
+</script>
+</body>
+</html>

@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="lib/harness.js"></script>
+<script src="lib/content.js"></script>
+<title>Maps and diagrams</title>
+<!-- Drawings that scale with the page: a map of 1,500 regions with labels that keep their size, diagrams with foreign
+     objects, icons by reference, and a canvas that is drawn again at each new size. -->
+<style>
+    * { box-sizing: border-box; } body { margin: 0; padding: 12px; font: 14px/1.4 system-ui, sans-serif; } .row { display: flex; flex-wrap: wrap; gap: 12px; } .row > * { flex: 1 1 380px; min-width: 0; } svg { display: block; width: 100%; height: auto; background: #f4f8fb; } .region { stroke: #fff; vector-effect: non-scaling-stroke; } .region:hover { fill: #f80; } text { font-size: 9px; text-anchor: middle; } .icons { display: grid; grid-template-columns: repeat(auto-fill, minmax(48px, 1fr)); gap: 8px; } .icons svg { aspect-ratio: 1; } canvas { width: 100%; height: 45vw; max-height: 500px; }
+    @media (max-width: 800px) { .minor { display: none; } }
+</style>
+</head>
+<body>
+<script>
+    const cell = (x, y) => { const points = Array.from({ length: 10 }, (_, i) => { const angle = i / 5 * Math.PI, radius = 11 + C.random() * 6; return `${(x + Math.cos(angle) * radius).toFixed(1)} ${(y + Math.sin(angle) * radius).toFixed(1)}`; }); return `<path class="region" fill="hsl(${C.int(180, 240)} 50% ${C.int(55, 85)}%)" d="M${points.join("L")}Z"/>`; };
+    const diagram = () => `<svg viewBox="0 0 400 300" preserveAspectRatio="xMidYMid meet"><defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L10 5L0 10z"/></marker><linearGradient id="g"><stop stop-color="#fff"/><stop offset="1" stop-color="#bdf"/></linearGradient></defs>${C.times(12, (i) => { const x = 10 + i % 4 * 98, y = 10 + Math.floor(i / 4) * 98; return `<g transform="translate(${x} ${y})"><rect width="80" height="60" rx="6" fill="url(#g)" stroke="#468"/><foreignObject width="80" height="60"><div style="font:9px/1.2 sans-serif;padding:4px">${C.words(9)}</div></foreignObject>${i % 4 < 3 ? `<path d="M80 30H96" stroke="#468" marker-end="url(#a)"/>` : ""}</g>`; })}</svg>`;
+    C.mount(`<svg width="0" height="0" style="position:absolute"><symbol id="icon" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor"/><path d="M8 12l3 3 5-6" fill="none" stroke="currentColor"/></symbol></svg>
+        <svg viewBox="0 0 1000 620">${C.times(1500, (i) => cell(10 + i % 50 * 20, 10 + Math.floor(i / 50) * 20))}${C.times(180, (i) => `<text class="${i % 3 ? "minor" : ""}" x="${20 + i % 15 * 66}" y="${30 + Math.floor(i / 15) * 50}">${C.title(1)}</text>`)}</svg>
+        <div class="row">${C.times(9, diagram)}</div><canvas></canvas><div class="icons">${C.times(200, () => `<svg><use href="#icon"/></svg>`)}</div>`);
+    const canvas = document.querySelector("canvas"), points = Array.from({ length: 1500 }, () => [C.random(), C.random(), C.int(1, 6)]);
+    new ResizeObserver(([entry]) => {
+        const box = entry.contentBoxSize[0];
+        canvas.width = Math.round(box.inlineSize * devicePixelRatio);
+        canvas.height = Math.round(box.blockSize * devicePixelRatio);
+        const context = canvas.getContext("2d");
+        for (const [x, y, radius] of points) {
+            context.beginPath();
+            context.arc(x * canvas.width, y * canvas.height, radius, 0, 7);
+            context.fillStyle = `hsl(${x * 360} 60% 60% / .6)`;
+            context.fill();
+        }
+    }).observe(canvas);
+</script>
+</body>
+</html>
